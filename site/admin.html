@@ -15,6 +15,13 @@
 .check{display:flex;gap:10px;align-items:center;font-weight:700;min-height:44px}
 .check input{width:20px;height:20px;accent-color:var(--ocean)}
 .sep{border:0;border-top:1px solid #e4e8ee;margin:18px 0}
+.emp{background:none;border:0;padding:0;text-align:left;font-weight:800;color:var(--ocean);text-decoration:underline;min-height:32px}
+.det{display:grid;gap:12px}
+.qi{border:1px solid #e4e8ee;border-radius:12px;padding:12px 14px}
+.qi h4{display:flex;justify-content:space-between;gap:10px;font-size:15px;font-weight:800}
+.qi p{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.sumrow{display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:3px 0}
+.sumrow.big{font-weight:800;font-size:17px;border-top:1.5px solid #e4e8ee;margin-top:4px;padding-top:8px}
 </style>
 </head>
 <body>
@@ -48,7 +55,7 @@
   <div class="foot"><span class="who" id="who"></span><button id="sair">Sair</button></div>
  </aside>
  <main class="main">
-  <div class="page-head"><div><h1>Visão geral da plataforma</h1><p>Orçamentos que cada empresa recebeu no WhatsApp pelo site.</p></div><button class="btn btn-sun" id="nova">Nova empresa</button></div>
+  <div class="page-head"><div><h1>Visão geral da plataforma</h1><p>Orçamentos que cada empresa recebeu no WhatsApp pelo site.</p></div><div class="acts"><button class="btn btn-line" id="vertodos">Ver orçamentos</button><button class="btn btn-sun" id="nova">Nova empresa</button></div></div>
   <div class="kpis" id="kpis"></div>
   <div class="panel"><h3>Orçamentos por mês (todas as empresas)</h3><div class="bars" id="bars"></div><div class="legend"><span>Recebidos no WhatsApp</span><span class="c">Confirmados</span></div></div>
   <div class="panel"><h3>Empresas</h3><div class="scroll"><table class="stack"><thead><tr><th>Empresa</th><th class="n">No mês</th><th class="n">Últimos 30 dias</th><th class="n">Total recebidos</th><th class="n">Confirmados</th><th class="n">Conversão</th><th class="n">Valor fechado</th><th>Situação</th><th></th></tr></thead><tbody id="et"></tbody></table></div></div>
@@ -60,7 +67,7 @@
 <script src="assets/app.js"></script>
 <script>
 {
-const {$, $$, esc, brl, dataHoraBr, fone, waLink, chip, api, token, toast, modal} = App;
+const {$, $$, esc, brl, dataBr, dataHoraBr, fone, waLink, chip, api, token, toast, modal} = App;
 let EMPS = [];
 const nomeMes = m => new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', {month: 'short'});
 
@@ -88,15 +95,71 @@ async function carregar() {
      <div class="kpi"><span>Valor fechado</span><b class="money">${brl(k.valor_fechado)}</b><small>${r.empresas.filter(e => +e.ativo).length} empresa(s) ativa(s)</small></div>`;
     $('#bars').innerHTML = r.serie.map(s => `<div class="bar"><em>${s.enviados}</em><div class="pair"><i style="height:${s.enviados / mx * 100}%"></i><i class="c" style="height:${s.confirmados / mx * 100}%"></i></div><small>${esc(nomeMes(s.mes))}</small></div>`).join('');
     $('#et').innerHTML = r.empresas.map(e => { const i = e.indicadores || {enviados_mes: 0, enviados_30d: 0, enviados: 0, confirmados: 0, conversao: 0, valor_fechado: 0}; return `
-     <tr><td><b>${esc(e.nome)}</b><br><small>${esc(fone(e.whatsapp))}</small></td><td class="n"><b>${i.enviados_mes}</b></td><td class="n">${i.enviados_30d}</td><td class="n">${i.enviados}</td><td class="n">${i.confirmados}</td><td class="n">${i.conversao}%</td><td class="n money">${brl(i.valor_fechado)}</td>
+     <tr><td><button class="emp" data-orc="${e.id}" title="Ver orçamentos">${esc(e.nome)}</button><br><small>${esc(fone(e.whatsapp))}</small></td><td class="n"><b>${i.enviados_mes}</b></td><td class="n">${i.enviados_30d}</td><td class="n">${i.enviados}</td><td class="n">${i.confirmados}</td><td class="n">${i.conversao}%</td><td class="n money">${brl(i.valor_fechado)}</td>
      <td>${+e.ativo ? '<span class="chip st-confirmado">Ativa</span>' : '<span class="chip st-cancelado">Inativa</span>'}</td>
-     <td><div class="acts"><button class="btn btn-line btn-sm" data-ed="${e.id}">Editar e logins</button><button class="btn btn-sm" data-go="${e.id}">Abrir painel</button><a class="btn btn-line btn-sm" href="index.html?e=${esc(e.slug)}" target="_blank" rel="noopener">Site</a></div></td></tr>`; }).join('');
+     <td><div class="acts"><button class="btn btn-sun btn-sm" data-orc="${e.id}">Orçamentos</button><button class="btn btn-line btn-sm" data-ed="${e.id}">Editar e logins</button><button class="btn btn-sm" data-go="${e.id}">Abrir painel</button><a class="btn btn-line btn-sm" href="index.html?e=${esc(e.slug)}" target="_blank" rel="noopener">Site</a></div></td></tr>`; }).join('');
   } catch (err) { if (err.status === 401) { token.set('usr', ''); location.reload(); } else toast(err.message); }
 }
 $('#et').addEventListener('click', async e => {
   const ed = e.target.closest('[data-ed]'); if (ed) editar(EMPS.find(x => x.id == ed.dataset.ed));
+  const oc = e.target.closest('[data-orc]'); if (oc) return orcamentos(+oc.dataset.orc);
   const go = e.target.closest('[data-go]'); if (go) { const r2 = await api('admin/acessar', {empresa_id: +go.dataset.go}); token.set('usr', r2.token); location.href = 'painel.html'; }
 });
+$('#vertodos').addEventListener('click', () => orcamentos(0));
+
+/* ---------- Orçamentos recebidos (por empresa ou todas) ---------- */
+function orcamentos(eid) {
+  const m = modal(`<div class="box-head"><h3>Orçamentos recebidos</h3><button class="x" data-close aria-label="Fechar">×</button></div>
+   <div id="ol">
+    <form class="toolbar" id="of">
+     <label class="f">Empresa<select name="empresa_id"><option value="0">Todas</option>${EMPS.map(x => `<option value="${x.id}" ${x.id == eid ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>
+     <label class="f">Situação<select name="status"><option value="">Todas</option><option value="enviado">Aguardando</option><option value="confirmado">Confirmados</option><option value="cancelado">Cancelados</option></select></label>
+     <label class="f" style="flex:1">Buscar<input name="q" placeholder="Código, cliente ou WhatsApp"></label>
+     <button class="btn">Filtrar</button>
+    </form>
+    <p class="mini" id="oresumo" style="color:var(--muted);font-size:14px;margin:12px 0 4px"></p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Código</th><th>Empresa</th><th>Cliente</th><th>Recebido em</th><th class="n">Valor</th><th>Situação</th></tr></thead><tbody id="ot"><tr><td colspan="6">Carregando…</td></tr></tbody></table></div>
+   </div>
+   <div id="od" hidden></div>`, 'wide');
+  const el = m.el, load = async () => {
+    const f = new FormData($('#of', el));
+    try {
+      const rows = await api(`admin/orcamentos&empresa_id=${f.get('empresa_id')}&status=${encodeURIComponent(f.get('status'))}&q=${encodeURIComponent(f.get('q'))}`);
+      const conf = rows.filter(o => o.status === 'confirmado');
+      $('#oresumo', el).textContent = `${rows.length} orçamento(s) · ${conf.length} confirmado(s) · ${brl(conf.reduce((s2, o) => s2 + Number(o.valor_final || 0), 0))} fechados`;
+      $('#ot', el).innerHTML = rows.length ? rows.map(o => `<tr class="click" data-c="${esc(o.codigo)}"><td><b>${esc(o.codigo)}</b></td><td>${esc(o.empresa_nome)}</td><td>${esc(o.cliente_nome)}<br><small>${esc(fone(o.cliente_whatsapp))}</small></td><td>${esc(dataHoraBr(o.created_at))}</td><td class="n money">${brl(o.status === 'confirmado' ? o.valor_final : o.total_estimado)}${+o.tem_sob_consulta && o.status !== 'confirmado' ? ' +' : ''}</td><td>${chip(o.status)}</td></tr>`).join('')
+        : '<tr><td colspan="6"><div class="empty"><b>Nenhum orçamento</b>Nada encontrado com esses filtros.</div></td></tr>';
+    } catch (err) { $('#ot', el).innerHTML = `<tr><td colspan="6"><p class="msg err">${esc(err.message)}</p></td></tr>`; }
+  };
+  $('#of', el).addEventListener('submit', ev => { ev.preventDefault(); load(); });
+  $('#of', el).addEventListener('change', load);
+  $('#ot', el).addEventListener('click', async ev => {
+    const tr = ev.target.closest('[data-c]'); if (!tr) return;
+    try { detalhe(await api('admin/orcamento&codigo=' + encodeURIComponent(tr.dataset.c))); } catch (err) { toast(err.message); }
+  });
+  function detalhe(o) {
+    const r = o.reserva;
+    $('#ol', el).hidden = true; $('#od', el).hidden = false;
+    $('#od', el).innerHTML = `<div class="det">
+      <div class="page-head"><div><button class="link" id="volta">‹ Voltar para a lista</button><h3 style="font-size:20px;margin-top:6px">${esc(o.codigo)} · ${esc(o.empresa)}</h3></div>${chip(o.status)}</div>
+      <p style="margin:0"><b>${esc(o.cliente_nome)}</b> · <a href="${waLink(o.cliente_whatsapp)}" target="_blank" rel="noopener">${esc(fone(o.cliente_whatsapp))}</a> · recebido em ${esc(dataHoraBr(o.criado_em))}${o.hospedagem ? ' · ' + esc(o.hospedagem) : ''}</p>
+      ${o.observacoes ? `<p class="mini" style="margin:0;color:var(--muted)">Obs. do cliente: ${esc(o.observacoes)}</p>` : ''}
+      ${o.itens.map(i => { const a = o.agenda.find(x => x.passeio === i.passeio); return `<div class="qi"><h4><span>${esc(i.passeio)}</span><span class="money">${i.sob_consulta && !i.subtotal ? 'Sob consulta' : brl(i.subtotal)}</span></h4>
+        <p>${i.pessoas} pessoa(s) · ${esc(i.qtd > 1 ? i.qtd + ' × ' : '')}${esc(i.opcao || '')} · ${a ? 'agendado ' + esc(dataBr(a.data)) + (a.hora ? ' às ' + esc(a.hora) : '') + ' · ' + esc(NOMES_AG[a.status] || a.status) : 'data ' + esc(dataBr(i.data))}</p>
+        ${i.extras.length ? `<p>Extras: ${i.extras.map(x => `${esc(x.nome)} (${x.qtd} × ${brl(x.preco)})`).join(', ')}</p>` : ''}</div>`; }).join('')}
+      <div class="qi">
+       <div class="sumrow"><span>Total orçado</span><span class="money">${brl(o.total)}${o.sob_consulta ? ' + sob consulta' : ''}</span></div>
+       ${r ? `${r.desconto ? `<div class="sumrow"><span>Desconto</span><span class="money">− ${brl(r.desconto)}</span></div>` : ''}${r.acrescimo ? `<div class="sumrow"><span>Acréscimo</span><span class="money">+ ${brl(r.acrescimo)}</span></div>` : ''}
+       <div class="sumrow big"><span>Valor fechado</span><span class="money">${brl(r.valor_final)}</span></div>
+       <div class="sumrow"><span>Pagamento</span><span>${esc(App.NOMES[r.forma_pagamento])}${r.parcelas > 1 ? ` em ${r.parcelas}x` : ''} · ${esc(App.NOMES[r.status_pagamento])} · recebido ${brl(r.valor_pago)}</span></div>
+       ${r.observacoes ? `<div class="sumrow"><span>Obs. interna</span><span>${esc(r.observacoes)}</span></div>` : ''}` : '<p style="margin:6px 0 0;color:var(--muted);font-size:14px">Ainda não confirmado pela empresa.</p>'}
+      </div></div>`;
+    $('#volta', el).onclick = () => { $('#od', el).hidden = true; $('#ol', el).hidden = false; };
+  }
+  load();
+}
+const NOMES_AG = {agendado: 'agendado', realizado: 'realizado', cancelado: 'cancelado'};
+
 $('#nova').addEventListener('click', () => editar({id: 0, nome: '', slug: '', whatsapp: '55', codigo_prefixo: '', cidade_base: '', instagram: '', ativo: 1, usuarios: []}));
 
 function editar(e) {

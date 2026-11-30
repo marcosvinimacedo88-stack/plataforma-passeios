@@ -244,18 +244,24 @@ R['orcamento/enviar'] = async (ctx) => {
       for (const ex of r.extras) await t.ins('orcamento_item_extras', {item_id: iid, extra_id: ex.id, nome: ex.nome, preco_unit: ex.preco, quantidade: ex.qtd, subtotal: ex.sub});
     }
   });
-  const L = [`Olá, ${e.nome}! Quero fechar este orçamento:`, `*Código: ${codigo}*`, ''];
+  // Mensagem do WhatsApp: o WhatsApp não tem cores; usamos *negrito*, _itálico_ e emojis simples
+  const icone = {veiculo: '🚗', buggy: '🚙', pessoa: '🎫'};
+  const L = [`🌴 *NOVO ORÇAMENTO · ${e.nome.toUpperCase()}*`, `🔖 Código: *${codigo}*`, '━━━━━━━━━━━━━━━━'];
   calc.forEach((x, i) => {
     const r = x.r;
-    L.push(`*${i + 1}. ${x.p.nome}*`, `Data: ${dataBr(x.data)} · Pessoas: ${x.pax}`);
-    const rot = x.p.tipo === 'buggy' ? `${r.qtd} veículo(s) · ${r.opcao.rotulo}` : (r.opcao ? r.opcao.rotulo : '');
-    L.push(r.consulta ? 'Transporte: sob consulta (grupo grande)' : `${rot}: ${brl(r.base)}`);
-    for (const ex of r.extras) L.push(`+ ${ex.nome}: ${ex.qtd} × ${brl(ex.preco)} = ${brl(ex.sub)}`);
-    L.push(`Subtotal: ${brl(r.subtotal)}`, '');
+    L.push('', `*${i + 1}. ${x.p.nome.toUpperCase()}*`, `📅 ${dataBr(x.data)}   👥 ${x.pax} ${x.pax > 1 ? 'pessoas' : 'pessoa'}`);
+    const rot = x.p.tipo === 'buggy' ? `${r.qtd} veículo(s) · ${r.opcao.rotulo}` : x.p.tipo === 'pessoa' ? `${x.pax} × ${brl(r.opcao.preco)}` : (r.opcao ? r.opcao.rotulo : '');
+    L.push(r.consulta ? `${icone[x.p.tipo] || '🚗'} Transporte: _sob consulta (grupo grande)_`
+      : x.p.tipo === 'pessoa' ? `🎫 Por pessoa: ${x.pax} × ${brl(r.opcao.preco)} = ${brl(r.base)}` : `${icone[x.p.tipo] || '🚗'} ${rot}: ${brl(r.base)}`);
+    for (const ex of r.extras) L.push(`➕ ${ex.nome}: ${ex.qtd} × ${brl(ex.preco)} = ${brl(ex.sub)}`);
+    L.push(`💵 Subtotal: *${brl(r.subtotal)}*`);
   });
-  L.push(`*Total estimado: ${brl(total)}*${consulta ? ' + itens sob consulta' : ''}`, `Nome: ${c.nome}`);
-  if (hosp) L.push('Hospedagem: ' + hosp);
-  if (obs) L.push('Obs.: ' + obs);
+  L.push('', '━━━━━━━━━━━━━━━━', `💰 *TOTAL ESTIMADO: ${brl(total)}*`);
+  if (consulta) L.push('_+ itens sob consulta_');
+  L.push('', `👤 ${c.nome}`);
+  if (hosp) L.push(`🏨 ${hosp}`);
+  if (obs) L.push(`📝 _${obs.replace(/[_*~]/g, '')}_`);
+  L.push('', '_Enviado pelo site. Aguardo a confirmação!_ ✅');
   return {ok: true, codigo, total, whatsapp: e.whatsapp, mensagem: L.join('\n')};
 };
 
@@ -461,6 +467,25 @@ R['admin/usuario/salvar'] = async (ctx) => {
   if (id) { if (!+(await db.valor("SELECT COUNT(*) AS n FROM usuarios WHERE id = ? AND papel = 'empresa'", [id]))) erro('Usuário inválido'); await db.upd('usuarios', d, id); }
   else id = await db.ins('usuarios', {...d, empresa_id: eid, papel: 'empresa', created_at: agora()});
   return {ok: true, id};
+};
+R['admin/orcamentos'] = async (ctx) => {   // orçamentos recebidos (todas as empresas ou uma)
+  await admin(ctx); const q = ctx.q;
+  const eid = int(q.get('empresa_id')), st = ['enviado', 'confirmado', 'cancelado'].includes(q.get('status')) ? q.get('status') : null, busca = txt(q.get('q'), 60);
+  let sql = `SELECT ${db.top(300)}o.id, o.codigo, o.cliente_nome, o.cliente_whatsapp, o.total_estimado, o.tem_sob_consulta, o.status, o.created_at,
+    e.id AS empresa_id, e.nome AS empresa_nome, r.valor_final FROM orcamentos o JOIN empresas e ON e.id = o.empresa_id
+    LEFT JOIN reservas r ON r.orcamento_id = o.id WHERE 1 = 1`;
+  const p = [];
+  if (eid) { sql += ' AND o.empresa_id = ?'; p.push(eid); }
+  if (st) { sql += ' AND o.status = ?'; p.push(st); }
+  if (busca) { const dig = fone(busca); sql += ' AND (o.codigo LIKE ? OR o.cliente_nome LIKE ?' + (dig ? ' OR o.cliente_whatsapp LIKE ?' : '') + ')'; p.push(`%${busca}%`, `%${busca}%`); if (dig) p.push(`%${dig}%`); }
+  return db.todos(sql + ' ORDER BY o.created_at DESC' + db.lim(300), p);
+};
+R['admin/orcamento'] = async (ctx) => {
+  await admin(ctx);
+  const cod = String(ctx.q.get('codigo') || '').replace(/[^A-Za-z0-9-]/g, '').toUpperCase();
+  const o = await db.um('SELECT o.*, e.nome AS empresa_nome FROM orcamentos o JOIN empresas e ON e.id = o.empresa_id WHERE o.codigo = ?', [cod]);
+  if (!o) erro('Orçamento não encontrado', 404);
+  return {...(await orcamentoCompleto(o)), empresa: o.empresa_nome};
 };
 R['admin/acessar'] = async (ctx) => {   // o admin abre o painel de uma empresa (ex.: cadastrar o catálogo dela)
   const u = await admin(ctx), eid = int(ctx.b.empresa_id);
