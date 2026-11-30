@@ -20,9 +20,9 @@ Assim o SQL Server **não fica exposto à internet**: só o servidor de aplicaç
 e apenas dos endereços listados em `CORS_ORIGENS`.
 
 ## 1. Banco de dados (uma vez)
-Rode `servidor/sql/schema_sqlserver.sql` no banco `manager` (SSMS ou
-`sqlcmd -S localhost -U realbras -d manager -i servidor/sql/schema_sqlserver.sql`).
-O script **apaga e recria** as tabelas.
+Crie um banco **separado** só para a plataforma (`CREATE DATABASE passeios;`) e rode nele
+`servidor/sql/schema_sqlserver.sql` (SSMS ou `sqlcmd -S localhost -U realbras -d passeios -i servidor/sql/schema_sqlserver.sql`).
+O script **apaga e recria** tabelas como `clientes` e `usuarios`: nunca rode no banco do seu sistema.
 
 ## 2. Servidor de aplicação (Windows, no servidor da empresa)
 1. Instale o Node.js LTS (https://nodejs.org).

@@ -33,7 +33,7 @@ module.exports = {
 
   DB_DRIVER: e('DB_DRIVER', 'mssql'),
   DB_HOST: e('DB_HOST', '127.0.0.1'), DB_PORTA: +e('DB_PORTA', '1433'),
-  DB_NOME: e('DB_NOME', 'manager'), DB_USUARIO: e('DB_USUARIO'), DB_SENHA: e('DB_SENHA'),
+  DB_NOME: e('DB_NOME', 'passeios'), DB_USUARIO: e('DB_USUARIO'), DB_SENHA: e('DB_SENHA'),
   DB_INSTANCIA: e('DB_INSTANCIA'), DB_CRIPTOGRAFAR: e('DB_CRIPTOGRAFAR', 'false') === 'true',
   DB_SQLITE: e('DB_SQLITE', path.join(__dirname, 'teste.sqlite')),
 

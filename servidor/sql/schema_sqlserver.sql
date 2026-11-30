@@ -1,7 +1,8 @@
 -- =====================================================================
 -- Plataforma de passeios (SaaS) – Microsoft SQL Server 2016+
--- Banco: manager
---   sqlcmd -S 201.16.238.32 -U realbras -d manager -i schema_sqlserver.sql
+-- Banco: passeios (banco PRÓPRIO da plataforma — não use o banco do seu sistema)
+--   1) CREATE DATABASE passeios;
+--   2) sqlcmd -S localhost -U realbras -d passeios -i schema_sqlserver.sql
 -- ATENÇÃO: o script APAGA e recria as tabelas. Use só na instalação.
 -- =====================================================================
 SET NOCOUNT ON;
