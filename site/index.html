@@ -405,9 +405,9 @@ function rodape() {
     document.title = EMP.nome; $('#bname').textContent = EMP.nome;
     for (const [id, src] of [['#logo', EMP.logo], ['#flogo', EMP.logo]]) if (src) { $(id).src = src; $(id).hidden = false; }
     if (EMP.imagem_capa) $('#capa').src = EMP.imagem_capa; else $('#capa').remove();
-    $('#htitle').textContent = EMP.cidade_base ? `Passeios privativos saindo de ${EMP.cidade_base}` : `Passeios com ${EMP.nome}`;
+    $('#htitle').textContent = EMP.cidade_base ? `Passeios em ${EMP.cidade_base} e região` : `Passeios com ${EMP.nome}`;
     $('#hfrase').textContent = EMP.frase_capa || 'Escolha os passeios, a data e o número de pessoas. Veja o valor na hora e envie o orçamento pelo WhatsApp.';
-    $('#saida').textContent = (EMP.cidade_base ? `Todos os passeios saem de ${EMP.cidade_base}. ` : '') + 'Toque em “Adicionar” para incluir no seu orçamento.';
+    $('#saida').textContent = 'Toque em “Adicionar” para incluir no seu orçamento. O ponto de saída de cada passeio está na descrição.';
     if (EMP.sobre) { $('#sobre').hidden = false; $('#stitle').textContent = `Quem leva você: ${EMP.nome}`; $('#stext').textContent = EMP.sobre; if (EMP.logo) $('#slogo').src = EMP.logo; else $('#slogo').remove(); }
     $('#send').textContent = `Enviar orçamento para ${EMP.nome}`;
     try { cart = JSON.parse(localStorage.getItem(KEY()) || '[]').filter(c => byId(c.id)); } catch (e) { cart = []; }
