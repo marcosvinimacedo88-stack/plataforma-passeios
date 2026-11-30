@@ -22,7 +22,7 @@ window.App = (() => {
     set: (k, v) => { try { v ? localStorage.setItem('tok_' + k, v) : localStorage.removeItem('tok_' + k); } catch (e) { /* sem armazenamento */ } },
   };
   async function api(rota, dados) {
-    const headers = {}, init = {headers};
+    const headers = {'ngrok-skip-browser-warning': '1'}, init = {headers};
     const tc = token.get('cli'), tu = token.get('usr');
     if (tc) headers['X-Token-Cliente'] = tc;
     if (tu) headers['Authorization'] = 'Bearer ' + tu;
@@ -59,6 +59,19 @@ window.App = (() => {
     const f = m.querySelector('input,select,textarea,button:not(.x)'); if (f) setTimeout(() => f.focus(), 30);
     return {el: m, close};
   }
+  /* Fotos servidas pela API: carregadas com o cabeçalho que pula o aviso do ngrok (plano gratuito) */
+  const fotos = new Map();
+  function foto(img) {
+    const s = img.getAttribute('src') || '';
+    if (!API || !s.startsWith(API) || img.dataset.fx === s) return;
+    img.dataset.fx = s;
+    if (!fotos.has(s)) fotos.set(s, fetch(s, {headers: {'ngrok-skip-browser-warning': '1'}}).then(r => r.ok ? r.blob() : Promise.reject()).then(b => URL.createObjectURL(b)));
+    fotos.get(s).then(u => { if (img.dataset.fx === s) img.src = u; }).catch(() => fotos.delete(s));
+  }
+  if (/ngrok/.test(API)) new MutationObserver(ms => { for (const m of ms) {
+      if (m.type === 'attributes') { if (m.target.tagName === 'IMG') foto(m.target); continue; }
+      for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === 'IMG') foto(n); else n.querySelectorAll?.('img').forEach(foto); } } })
+    .observe(document, {childList: true, subtree: true, attributes: true, attributeFilter: ['src']});
   new MutationObserver(() => { for (const c of $$('.stack td:not([data-l])')) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; c.dataset.l = c.closest('table').rows[0].cells[i]?.textContent || ''; } })
     .observe(document, {childList: true, subtree: true});
   return {$, $$, esc, brl, dataBr, dataHoraBr, hoje, fone, waLink, chip, NOMES, api, token, fotoJpeg, toast, modal};

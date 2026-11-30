@@ -477,7 +477,7 @@ function cors(req, res) {
   if (o && (cfg.CORS_ORIGENS.includes(o) || cfg.CORS_ORIGENS.includes('*'))) {
     res.setHeader('Access-Control-Allow-Origin', o); res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Token-Cliente');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Token-Cliente, ngrok-skip-browser-warning');
     res.setHeader('Access-Control-Max-Age', '600');
   }
 }
