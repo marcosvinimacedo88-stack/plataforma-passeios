@@ -1,0 +1,15 @@
+{
+  "name": "servidor-passeios",
+  "version": "1.0.0",
+  "description": "Servidor de aplicação da plataforma de passeios (API + fotos)",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "fotos-severino": "node instalacao/enviar_fotos_severino.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "mssql": "^11.0.1"
+  }
+}

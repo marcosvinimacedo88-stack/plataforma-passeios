@@ -1,0 +1,15 @@
+# Senhas e dados locais — nunca vão para o GitHub
+.env
+.env.*
+!.env.exemplo
+.segredo
+*.sqlite
+*.pfx
+*.pem
+*.key
+
+node_modules/
+servidor/cache/
+.vercel
+.DS_Store
+Thumbs.db

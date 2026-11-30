@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administração</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.ulist{display:grid;gap:8px}
+.urow{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid #e4e8ee;border-radius:12px;padding:10px 12px;flex-wrap:wrap}
+.urow small{color:var(--muted)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.check{display:flex;gap:10px;align-items:center;font-weight:700;min-height:44px}
+.check input{width:20px;height:20px;accent-color:var(--ocean)}
+.sep{border:0;border-top:1px solid #e4e8ee;margin:18px 0}
+</style>
+</head>
+<body>
+
+<div class="login-wrap" id="login" hidden>
+ <form class="login-card" id="lf">
+  <h1>Administração</h1>
+  <p>Acesso do administrador da plataforma.</p>
+  <label class="f">Login<input name="login" autocomplete="username" required></label>
+  <label class="f">Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+  <p class="msg err" id="lmsg"></p>
+  <button class="btn btn-block">Entrar</button>
+ </form>
+</div>
+
+<div class="login-wrap" id="trocar" hidden>
+ <form class="login-card" id="tf">
+  <h1>Crie sua senha</h1>
+  <p>Troque a senha provisória antes de continuar.</p>
+  <label class="f">Senha atual (provisória)<input name="atual" type="password" required></label>
+  <label class="f">Nova senha (mínimo 8 caracteres)<input name="nova" type="password" minlength="8" required></label>
+  <p class="msg err" id="tmsg"></p>
+  <button class="btn btn-block">Salvar e continuar</button>
+ </form>
+</div>
+
+<div class="app" id="app" hidden>
+ <aside class="side">
+  <a class="brand" href="#"><span>Administração</span></a>
+  <a class="nav" href="#" aria-current="page">Visão geral</a>
+  <div class="foot"><span class="who" id="who"></span><button id="sair">Sair</button></div>
+ </aside>
+ <main class="main">
+  <div class="page-head"><div><h1>Visão geral da plataforma</h1><p>Orçamentos que cada empresa recebeu no WhatsApp pelo site.</p></div><button class="btn btn-sun" id="nova">Nova empresa</button></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="panel"><h3>Orçamentos por mês (todas as empresas)</h3><div class="bars" id="bars"></div><div class="legend"><span>Recebidos no WhatsApp</span><span class="c">Confirmados</span></div></div>
+  <div class="panel"><h3>Empresas</h3><div class="scroll"><table class="stack"><thead><tr><th>Empresa</th><th class="n">No mês</th><th class="n">Últimos 30 dias</th><th class="n">Total recebidos</th><th class="n">Confirmados</th><th class="n">Conversão</th><th class="n">Valor fechado</th><th>Situação</th><th></th></tr></thead><tbody id="et"></tbody></table></div></div>
+  <p class="mini" style="color:var(--muted);font-size:13px;margin:0">“Recebidos” conta cada orçamento que o cliente enviou pelo botão do site (é quando o código é gerado). Mensagens digitadas direto no WhatsApp, fora do site, não entram na conta.</p>
+ </main>
+</div>
+
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+<script>
+{
+const {$, $$, esc, brl, dataHoraBr, fone, waLink, chip, api, token, toast, modal} = App;
+let EMPS = [];
+const nomeMes = m => new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', {month: 'short'});
+
+async function boot() {
+  let r; try { r = await api('painel/eu'); } catch (e) { token.set('usr', ''); $('#login').hidden = false; return; }
+  if (r.usuario.papel !== 'admin') { location.href = 'painel.html'; return; }
+  if (r.usuario.trocar_senha) { $('#trocar').hidden = false; $('#login').hidden = true; return; }
+  $('#login').hidden = $('#trocar').hidden = true; $('#app').hidden = false; $('#who').textContent = r.usuario.nome;
+  carregar();
+}
+$('#lf').addEventListener('submit', async e => { e.preventDefault(); $('#lmsg').textContent = '';
+  try { const r = await api('painel/login', Object.fromEntries(new FormData(e.target))); token.set('usr', r.token); boot(); } catch (err) { $('#lmsg').textContent = err.message; } });
+$('#tf').addEventListener('submit', async e => { e.preventDefault(); $('#tmsg').textContent = '';
+  try { await api('painel/senha', Object.fromEntries(new FormData(e.target))); toast('Senha alterada'); boot(); } catch (err) { $('#tmsg').textContent = err.message; } });
+$('#sair').addEventListener('click', () => { token.set('usr', ''); location.reload(); });
+
+async function carregar() {
+  try {
+    const [r, emps] = await Promise.all([api('admin/resumo'), api('admin/empresas')]); EMPS = emps;
+    const k = r.total, mx = Math.max(1, ...r.serie.map(s => s.enviados));
+    $('#kpis').innerHTML = `
+     <div class="kpi hl"><span>Recebidos no WhatsApp este mês</span><b>${k.enviados_mes}</b><small>${k.enviados_30d} nos últimos 30 dias</small></div>
+     <div class="kpi"><span>Total de orçamentos</span><b>${k.enviados}</b><small>${k.pendentes} aguardando</small></div>
+     <div class="kpi"><span>Confirmados</span><b>${k.confirmados}</b><small>${k.conversao}% de conversão</small></div>
+     <div class="kpi"><span>Valor fechado</span><b class="money">${brl(k.valor_fechado)}</b><small>${r.empresas.filter(e => +e.ativo).length} empresa(s) ativa(s)</small></div>`;
+    $('#bars').innerHTML = r.serie.map(s => `<div class="bar"><em>${s.enviados}</em><div class="pair"><i style="height:${s.enviados / mx * 100}%"></i><i class="c" style="height:${s.confirmados / mx * 100}%"></i></div><small>${esc(nomeMes(s.mes))}</small></div>`).join('');
+    $('#et').innerHTML = r.empresas.map(e => { const i = e.indicadores || {enviados_mes: 0, enviados_30d: 0, enviados: 0, confirmados: 0, conversao: 0, valor_fechado: 0}; return `
+     <tr><td><b>${esc(e.nome)}</b><br><small>${esc(fone(e.whatsapp))}</small></td><td class="n"><b>${i.enviados_mes}</b></td><td class="n">${i.enviados_30d}</td><td class="n">${i.enviados}</td><td class="n">${i.confirmados}</td><td class="n">${i.conversao}%</td><td class="n money">${brl(i.valor_fechado)}</td>
+     <td>${+e.ativo ? '<span class="chip st-confirmado">Ativa</span>' : '<span class="chip st-cancelado">Inativa</span>'}</td>
+     <td><div class="acts"><button class="btn btn-line btn-sm" data-ed="${e.id}">Editar e logins</button><button class="btn btn-sm" data-go="${e.id}">Abrir painel</button><a class="btn btn-line btn-sm" href="index.html?e=${esc(e.slug)}" target="_blank" rel="noopener">Site</a></div></td></tr>`; }).join('');
+  } catch (err) { if (err.status === 401) { token.set('usr', ''); location.reload(); } else toast(err.message); }
+}
+$('#et').addEventListener('click', async e => {
+  const ed = e.target.closest('[data-ed]'); if (ed) editar(EMPS.find(x => x.id == ed.dataset.ed));
+  const go = e.target.closest('[data-go]'); if (go) { const r2 = await api('admin/acessar', {empresa_id: +go.dataset.go}); token.set('usr', r2.token); location.href = 'painel.html'; }
+});
+$('#nova').addEventListener('click', () => editar({id: 0, nome: '', slug: '', whatsapp: '55', codigo_prefixo: '', cidade_base: '', instagram: '', ativo: 1, usuarios: []}));
+
+function editar(e) {
+  const m = modal(`<div class="box-head"><h3>${e.id ? esc(e.nome) : 'Nova empresa'}</h3><button class="x" data-close aria-label="Fechar">×</button></div>
+   <form class="form" id="ef">
+    <div class="row2"><label class="f">Nome da empresa<input name="nome" value="${esc(e.nome)}" required></label><label class="f">Endereço do site (sem espaços)<input name="slug" value="${esc(e.slug)}" placeholder="ex.: joao-buggy" required></label></div>
+    <div class="row2"><label class="f">WhatsApp que recebe os orçamentos<input name="whatsapp" value="${esc(e.whatsapp)}" inputmode="tel" placeholder="5581999999999" required></label><label class="f">Prefixo dos códigos (até 4 letras)<input name="codigo_prefixo" value="${esc(e.codigo_prefixo)}" maxlength="4" placeholder="ex.: JOA"></label></div>
+    <div class="row2"><label class="f">Cidade de saída<input name="cidade_base" value="${esc(e.cidade_base || '')}"></label><label class="f">Instagram<input name="instagram" value="${esc(e.instagram || '')}"></label></div>
+    <label class="check"><input type="checkbox" name="ativo" ${+e.ativo ? 'checked' : ''}> Empresa ativa (site no ar e login liberado)</label>
+    <p class="msg err" id="emsg"></p><button class="btn btn-sun">${e.id ? 'Salvar empresa' : 'Criar empresa'}</button>
+   </form>
+   ${e.id ? `<hr class="sep"><h3 style="font-size:17px;margin-bottom:10px">Logins desta empresa</h3>
+   <div class="ulist">${e.usuarios.map(u => `<div class="urow"><span><b>${esc(u.nome)}</b> · ${esc(u.login)}<br><small>${u.ultimo_acesso ? 'Último acesso ' + esc(dataHoraBr(u.ultimo_acesso)) : 'Nunca acessou'}${+u.trocar_senha ? ' · senha provisória' : ''}${+u.ativo ? '' : ' · bloqueado'}</small></span>
+     <span class="acts"><button class="btn btn-line btn-sm" data-rs="${u.id}">Nova senha</button><button class="btn btn-line btn-sm" data-bl="${u.id}">${+u.ativo ? 'Bloquear' : 'Liberar'}</button></span></div>`).join('') || '<p class="mini" style="color:var(--muted)">Nenhum login ainda.</p>'}</div>
+   <form class="form" id="uf" style="margin-top:14px"><h4 style="font-size:15px">Criar login</h4>
+    <div class="row2"><label class="f">Nome<input name="nome" required></label><label class="f">Login<input name="login" required autocomplete="off"></label></div>
+    <label class="f">Senha provisória (mínimo 8; a pessoa troca no 1º acesso)<input name="senha" minlength="8" required autocomplete="off"></label>
+    <p class="msg err" id="umsg"></p><button class="btn">Criar login</button></form>
+   <p class="mini" style="color:var(--muted);font-size:13px">Envie o login e a senha para a empresa pelo WhatsApp. O painel fica em <b>painel.html</b>.</p>` : ''}`, 'wide');
+  $('#ef', m.el).onsubmit = async ev => { ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target)); f.ativo = ev.target.ativo.checked ? 1 : 0; f.id = e.id;
+    try { const r = await api('admin/empresa/salvar', f); toast('Empresa salva'); m.close(); await carregar(); if (!e.id) editar(EMPS.find(x => x.id == r.id)); } catch (err) { $('#emsg', m.el).textContent = err.message; } };
+  const uf = $('#uf', m.el);
+  if (uf) uf.onsubmit = async ev => { ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target));
+    try { await api('admin/usuario/salvar', {...f, empresa_id: e.id, ativo: 1}); toast('Login criado'); m.close(); await carregar(); editar(EMPS.find(x => x.id == e.id)); } catch (err) { $('#umsg', m.el).textContent = err.message; } };
+  m.el.addEventListener('click', async ev => {
+    const rs = ev.target.closest('[data-rs]'), bl = ev.target.closest('[data-bl]'); if (!rs && !bl) return;
+    const u = e.usuarios.find(x => x.id == (rs || bl).dataset[rs ? 'rs' : 'bl']);
+    if (bl) { try { await api('admin/usuario/salvar', {id: u.id, nome: u.nome, login: u.login, ativo: +u.ativo ? 0 : 1}); m.close(); await carregar(); editar(EMPS.find(x => x.id == e.id)); } catch (err) { toast(err.message); } return; }
+    const senha = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('') + '@' + (10 + crypto.getRandomValues(new Uint8Array(1))[0] % 90);
+    try { await api('admin/usuario/salvar', {id: u.id, nome: u.nome, login: u.login, ativo: +u.ativo, senha});
+      const m2 = modal(`<div class="box-head"><h3>Nova senha provisória</h3><button class="x" data-close aria-label="Fechar">×</button></div>
+        <p>Login <b>${esc(u.login)}</b> · senha <b style="font-family:Montserrat;font-size:20px">${esc(senha)}</b></p><p class="mini" style="color:var(--muted)">Ela será trocada no próximo acesso. Esta senha não aparece de novo.</p>
+        <a class="btn btn-wa btn-block" target="_blank" rel="noopener" href="${waLink(e.whatsapp, `Seu acesso ao painel: login ${u.login} · senha provisória ${senha}`)}">Enviar pelo WhatsApp</a>`);
+    } catch (err) { toast(err.message); }
+  });
+}
+boot();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.codebox{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.codebox input{font-family:Montserrat;font-weight:800;font-size:24px;letter-spacing:.06em;text-transform:uppercase;min-height:58px;width:min(320px,100%)}
+.qgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
+.qitem{border:1px solid #e4e8ee;border-radius:14px;padding:14px;display:grid;gap:10px}
+.qitem h4{font-size:16px;font-weight:800;display:flex;justify-content:space-between;gap:10px}
+.qitem .det{font-size:14px;color:var(--muted)}
+.qitem .row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.sumrow{display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:4px 0}
+.sumrow.big{font-size:18px;font-weight:800;border-top:1.5px solid #e4e8ee;margin-top:6px;padding-top:10px}
+.sumrow.big b{font-family:Montserrat;color:var(--ocean);font-size:24px}
+.cinfo{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;margin-bottom:12px}
+.day{display:grid;grid-template-columns:86px minmax(0,1fr);gap:14px;padding:14px 0;border-bottom:1px solid #eef1f5}
+.day .d{font-family:Montserrat;font-weight:800;line-height:1.1}
+.day .d b{display:block;font-size:30px}
+.day .d small{font-size:12px;color:var(--muted);text-transform:capitalize}
+.day.today .d{color:var(--ocean)}
+.ev{border:1px solid #e4e8ee;border-left:5px solid var(--ocean);border-radius:12px;padding:10px 12px;display:grid;gap:4px;margin-bottom:8px;background:#fff}
+.ev.realizado{border-left-color:var(--green);opacity:.75}.ev.cancelado{border-left-color:var(--red);opacity:.6}
+.ev .t{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:800}
+.ev .t .h{font-family:Montserrat;color:var(--ocean)}
+.ev .m{font-size:14px;color:var(--muted)}
+.ev .a{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.monthnav{display:flex;gap:8px;align-items:center}
+.monthnav b{font-family:Montserrat;min-width:160px;text-align:center;text-transform:capitalize}
+.cat{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px}
+.pc{background:#fff;border:1px solid #e4e8ee;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.pc img,.pc .ph{width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--sand)}
+.pc .b{padding:14px;display:grid;gap:6px;flex:1}
+.pc h4{font-size:17px;font-weight:800}
+.pc .m{font-size:14px;color:var(--muted)}
+.pc.off{opacity:.55}
+.rows{display:grid;gap:8px}
+.rowx{display:grid;grid-template-columns:minmax(0,2fr) 90px 120px 44px;gap:8px;align-items:end}
+.rowx.ex{grid-template-columns:minmax(0,2fr) 120px 44px}
+.rowx input{min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:6px 10px;font-size:15px;width:100%}
+.rowx .del{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-size:18px;color:var(--red)}
+.rhead{display:grid;grid-template-columns:minmax(0,2fr) 90px 120px 44px;gap:8px;font-size:12px;font-weight:800;color:var(--muted)}
+.rhead.ex{grid-template-columns:minmax(0,2fr) 120px 44px}
+.imgpick{display:flex;gap:12px;align-items:center}
+.imgpick img{width:120px;height:80px;border-radius:10px;object-fit:cover;background:var(--sand)}
+.check{display:flex;gap:10px;align-items:center;font-weight:700;min-height:44px}
+.check input{width:20px;height:20px;accent-color:var(--ocean)}
+.mini{font-size:13px;color:var(--muted);margin:0}
+@media(max-width:900px){.qgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.rowx,.rhead{grid-template-columns:minmax(0,1fr) 64px 96px 44px}.rowx.ex,.rhead.ex{grid-template-columns:minmax(0,1fr) 96px 44px}.day{grid-template-columns:60px minmax(0,1fr)}.day .d b{font-size:24px}}
+</style>
+</head>
+<body>
+
+<div class="login-wrap" id="login" hidden>
+ <form class="login-card" id="lf">
+  <h1>Painel da empresa</h1>
+  <p>Entre com o login e a senha que você recebeu.</p>
+  <label class="f">Login<input name="login" autocomplete="username" required></label>
+  <label class="f">Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+  <p class="msg err" id="lmsg"></p>
+  <button class="btn btn-block">Entrar</button>
+ </form>
+</div>
+
+<div class="login-wrap" id="trocar" hidden>
+ <form class="login-card" id="tf">
+  <h1>Crie sua senha</h1>
+  <p>Por segurança, troque a senha provisória antes de continuar.</p>
+  <label class="f">Senha atual (provisória)<input name="atual" type="password" autocomplete="current-password" required></label>
+  <label class="f">Nova senha (mínimo 8 caracteres)<input name="nova" type="password" autocomplete="new-password" minlength="8" required></label>
+  <p class="msg err" id="tmsg"></p>
+  <button class="btn btn-block">Salvar e continuar</button>
+ </form>
+</div>
+
+<div class="app" id="app" hidden>
+ <aside class="side">
+  <a class="brand" href="#inicio"><img id="elogo" alt=""><span id="enome"></span></a>
+  <a class="nav" href="#inicio">Início</a>
+  <a class="nav" href="#confirmar">Confirmar código</a>
+  <a class="nav" href="#agenda">Agenda</a>
+  <a class="nav" href="#orcamentos">Orçamentos</a>
+  <a class="nav" href="#catalogo">Passeios</a>
+  <a class="nav" href="#empresa">Minha empresa</a>
+  <div class="foot"><span class="who" id="who"></span><a id="vsite" target="_blank" rel="noopener" style="color:#fff;font-weight:700">Ver meu site</a><a id="vadmin" href="admin.html" style="color:#fff;font-weight:700" hidden>Voltar ao admin</a><button id="sair">Sair</button></div>
+ </aside>
+ <main class="main" id="view"></main>
+</div>
+
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+<script>
+{
+const {$, $$, esc, brl, dataBr, dataHoraBr, hoje, fone, waLink, chip, NOMES, api, token, fotoJpeg, toast, modal} = App;
+let ME = null, EMP = null, mesRef = hoje().slice(0, 7), atual = null;
+const V = () => $('#view');
+const n = v => Number(v) || 0;
+const diaSem = d => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', {weekday: 'short'});
+const nomeMes = m => new Date(m + '-15T12:00:00').toLocaleDateString('pt-BR', {month: 'long', year: 'numeric'});
+
+async function boot() {
+  try { const r = await api('painel/eu'); ME = r.usuario; EMP = r.empresa; }
+  catch (e) { $('#login').hidden = false; $('#app').hidden = true; return; }
+  if (ME.trocar_senha) { $('#trocar').hidden = false; $('#login').hidden = true; return; }
+  if (!EMP) { location.href = 'admin.html'; return; }
+  $('#login').hidden = $('#trocar').hidden = true; $('#app').hidden = false;
+  $('#enome').textContent = EMP.nome; $('#who').textContent = ME.nome;
+  $('#elogo').src = EMP.logo || ''; $('#elogo').hidden = !EMP.logo;
+  $('#vsite').href = 'index.html?e=' + encodeURIComponent(EMP.slug); $('#vadmin').hidden = ME.papel !== 'admin';
+  route();
+}
+$('#lf').addEventListener('submit', async e => { e.preventDefault(); $('#lmsg').textContent = '';
+  try { const r = await api('painel/login', Object.fromEntries(new FormData(e.target))); token.set('usr', r.token); boot(); } catch (err) { $('#lmsg').textContent = err.message; } });
+$('#tf').addEventListener('submit', async e => { e.preventDefault(); $('#tmsg').textContent = '';
+  try { await api('painel/senha', Object.fromEntries(new FormData(e.target))); toast('Senha alterada'); boot(); } catch (err) { $('#tmsg').textContent = err.message; } });
+$('#sair').addEventListener('click', () => { token.set('usr', ''); location.hash = ''; location.reload(); });
+
+const PAGES = {inicio, confirmar, agenda, orcamentos, catalogo, empresa};
+function route() {
+  const h = location.hash.slice(1) || 'inicio', k = h.indexOf('-'), p = k < 0 ? h : h.slice(0, k), arg = k < 0 ? '' : h.slice(k + 1);
+  const page = PAGES[p] ? p : 'inicio';
+  $$('.side a.nav').forEach(a => { if (a.getAttribute('href') === '#' + page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  PAGES[page](arg); window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', () => { if (!$('#app').hidden) route(); });
+const falha = err => { if (err.status === 401) { token.set('usr', ''); location.reload(); return; } V().insertAdjacentHTML('beforeend', `<div class="panel"><p class="msg err">${esc(err.message)}</p></div>`); };
+
+/* ---------------- Início ---------------- */
+async function inicio() {
+  V().innerHTML = `<div class="page-head"><div><h1>Olá, ${esc(ME.nome.split(' ')[0])}</h1><p>Resumo dos orçamentos recebidos pelo WhatsApp.</p></div><a class="btn btn-sun" href="#confirmar">Confirmar um código</a></div><div id="c"><p class="mini">Carregando…</p></div>`;
+  try {
+    const r = await api('painel/resumo'), k = r.indicadores, mx = Math.max(1, ...r.serie.map(s => s.enviados));
+    $('#c').innerHTML = `
+     <div class="kpis">
+      <div class="kpi hl"><span>Orçamentos recebidos no mês</span><b>${k.enviados_mes}</b><small>${k.enviados} no total</small></div>
+      <div class="kpi"><span>Aguardando confirmação</span><b>${k.pendentes}</b><small>enviados pelo site</small></div>
+      <div class="kpi"><span>Confirmados</span><b>${k.confirmados}</b><small>${k.conversao}% de conversão</small></div>
+      <div class="kpi"><span>Valor fechado</span><b class="money">${brl(k.valor_fechado)}</b><small>${brl(k.valor_recebido)} já recebido</small></div>
+     </div>
+     <div class="qgrid" style="margin-top:20px">
+      <div class="panel"><h3>Próximos 7 dias</h3>${r.proximos.length ? r.proximos.map(a => `
+        <div class="ev"><div class="t"><span><span class="h">${esc(dataBr(a.data_passeio))}${a.hora_saida ? ' · ' + esc(a.hora_saida) : ''}</span> · ${esc(a.passeio_nome)}</span><span>${a.pessoas} pax</span></div>
+        <div class="m">${esc(a.cliente_nome)} · ${esc(a.local_embarque || 'local a combinar')}</div></div>`).join('') : '<div class="empty"><b>Agenda livre</b>Nenhum passeio nos próximos 7 dias.</div>'}
+        <a class="link" href="#agenda">Ver agenda completa</a></div>
+      <div class="panel"><h3>Orçamentos por mês</h3>
+        <div class="bars">${r.serie.map(s => `<div class="bar"><em>${s.enviados}</em><div class="pair"><i style="height:${s.enviados / mx * 100}%"></i><i class="c" style="height:${s.confirmados / mx * 100}%"></i></div><small>${esc(nomeMes(s.mes).slice(0, 3))}</small></div>`).join('')}</div>
+        <div class="legend"><span>Recebidos</span><span class="c">Confirmados</span></div></div>
+     </div>`;
+  } catch (err) { falha(err); }
+}
+
+/* ---------------- Confirmar código ---------------- */
+function confirmar(arg) {
+  V().innerHTML = `<div class="page-head"><div><h1>Confirmar orçamento</h1><p>Digite o código que o cliente enviou no WhatsApp. O orçamento é carregado automaticamente.</p></div></div>
+   <form class="panel codebox" id="cf"><label class="f">Código do orçamento<input name="codigo" placeholder="${esc(EMP.codigo_prefixo)}-XXXXX" autocomplete="off" required></label><button class="btn">Buscar</button><p class="msg err" id="cmsg" style="flex-basis:100%"></p></form>
+   <div id="q"></div>`;
+  $('#cf').addEventListener('submit', e => { e.preventDefault(); buscar(e.target.codigo.value.trim()); });
+  if (arg) { $('#cf').codigo.value = decodeURIComponent(arg); buscar(decodeURIComponent(arg)); } else $('#cf').codigo.focus();
+}
+async function buscar(cod) {
+  $('#cmsg').textContent = ''; $('#q').innerHTML = '';
+  try { atual = await api('painel/orcamento&codigo=' + encodeURIComponent(cod)); history.replaceState(null, '', '#confirmar-' + atual.codigo); mostrar(); }
+  catch (err) { $('#cmsg').textContent = err.message; }
+}
+function mostrar() {
+  const o = atual, conf = o.status === 'confirmado', canc = o.status === 'cancelado';
+  const itens = o.itens.map(i => { const a = o.agenda.find(x => x.passeio === i.passeio) || {}; return `
+    <div class="qitem" data-id="${i.id}">
+     <h4><span>${esc(i.passeio)}</span><span class="money">${i.sob_consulta && !i.subtotal ? 'Sob consulta' : brl(i.subtotal)}</span></h4>
+     <div class="det">${i.pessoas} pessoa(s) · ${esc(i.qtd > 1 ? i.qtd + ' × ' : '')}${esc(i.opcao || '')}${i.sob_consulta ? ' · transporte sob consulta' : ''}${i.extras.length ? '<br>Extras: ' + i.extras.map(x => `${esc(x.nome)} (${x.qtd} × ${brl(x.preco)})`).join(', ') : ''}</div>
+     ${conf ? `<div class="det"><b>Agendado:</b> ${esc(dataBr(a.data))}${a.hora ? ' às ' + esc(a.hora) : ''} · ${esc(a.local || '')}</div>` : canc ? '' : `
+     <div class="row3">
+      <label class="f">Data<input type="date" name="data" value="${esc(i.data || '')}" required></label>
+      <label class="f">Horário de saída<input type="time" name="hora"></label>
+      <label class="f">Local de embarque<input name="local" value="${esc(o.hospedagem || '')}" placeholder="Hotel, pousada…"></label>
+     </div>`}
+    </div>`; }).join('');
+  const r = o.reserva;
+  $('#q').innerHTML = `
+   <div class="qgrid">
+    <div class="panel">
+     <div class="page-head" style="margin-bottom:12px"><h3 style="margin:0">${esc(o.codigo)}</h3>${chip(o.status)}</div>
+     <div class="cinfo"><span><b>${esc(o.cliente_nome)}</b></span><a href="${waLink(o.cliente_whatsapp)}" target="_blank" rel="noopener">${esc(fone(o.cliente_whatsapp))}</a><span>Enviado em ${esc(dataHoraBr(o.criado_em))}</span>${o.hospedagem ? `<span>Hospedagem: ${esc(o.hospedagem)}</span>` : ''}</div>
+     ${o.observacoes ? `<p class="mini" style="margin-bottom:12px">Obs. do cliente: ${esc(o.observacoes)}</p>` : ''}
+     <div class="rows">${itens}</div>
+    </div>
+    <div class="panel">
+     ${conf ? `
+      <h3>Reserva confirmada</h3>
+      <div class="sumrow"><span>Valor orçado</span><span class="money">${brl(r.valor_orcado)}</span></div>
+      ${r.desconto ? `<div class="sumrow"><span>Desconto</span><span class="money">− ${brl(r.desconto)}</span></div>` : ''}
+      ${r.acrescimo ? `<div class="sumrow"><span>Acréscimo</span><span class="money">+ ${brl(r.acrescimo)}</span></div>` : ''}
+      <div class="sumrow big"><span>Valor final</span><b class="money">${brl(r.valor_final)}</b></div>
+      <div class="sumrow"><span>Pagamento</span><span>${esc(NOMES[r.forma_pagamento])}${r.parcelas > 1 ? ` em ${r.parcelas}x` : ''}</span></div>
+      <form class="form" id="pf" style="margin-top:12px">
+       <div class="row2"><label class="f">Situação<select name="status_pagamento">${['pendente', 'sinal_pago', 'pago'].map(s => `<option value="${s}" ${s === r.status_pagamento ? 'selected' : ''}>${NOMES[s]}</option>`).join('')}</select></label>
+       <label class="f">Valor recebido<input name="valor_pago" inputmode="decimal" value="${n(r.valor_pago).toFixed(2).replace('.', ',')}"></label></div>
+       <button class="btn btn-line">Atualizar pagamento</button>
+      </form>
+      <a class="btn btn-sun btn-block" style="margin-top:12px" href="#agenda-${esc(o.agenda[0]?.data.slice(0, 7) || '')}">Ver na agenda</a>
+      <button class="btn btn-red btn-block" style="margin-top:8px" id="canc">Cancelar reserva</button>` : canc ? `<h3>Orçamento cancelado</h3><p class="mini">Este orçamento foi cancelado e não aparece na agenda.</p>` : `
+      <h3>Fechar com o cliente</h3>
+      <form class="form" id="ff">
+       <div class="sumrow"><span>Total do orçamento</span><b class="money">${brl(o.total)}</b></div>
+       ${o.sob_consulta ? '<p class="msg" style="color:var(--amber)">Há itens sob consulta: some o valor combinado em “Acréscimo”.</p>' : ''}
+       <div class="row2">
+        <label class="f">Desconto (R$)<input name="desconto" inputmode="decimal" placeholder="0,00"></label>
+        <label class="f">Acréscimo (R$)<input name="acrescimo" inputmode="decimal" placeholder="0,00"></label>
+       </div>
+       <div class="sumrow big"><span>Valor final</span><b class="money" id="vfinal">${brl(o.total)}</b></div>
+       <div class="row2">
+        <label class="f">Forma de pagamento<select name="forma_pagamento" required><option value="">Escolha…</option>${['pix', 'cartao_credito', 'cartao_debito', 'dinheiro', 'transferencia', 'misto'].map(s => `<option value="${s}">${NOMES[s]}</option>`).join('')}</select></label>
+        <label class="f" id="parc" hidden>Parcelas<select name="parcelas">${Array.from({length: 12}, (_, i) => `<option>${i + 1}</option>`).join('')}</select></label>
+       </div>
+       <div class="row2">
+        <label class="f">Situação do pagamento<select name="status_pagamento"><option value="pendente">Pendente</option><option value="sinal_pago">Sinal pago</option><option value="pago">Pago (total)</option></select></label>
+        <label class="f" id="vpago" hidden>Valor recebido (R$)<input name="valor_pago" inputmode="decimal" placeholder="0,00"></label>
+       </div>
+       <label class="f">Observações internas<textarea name="observacoes" placeholder="Ex.: restante na hora do passeio"></textarea></label>
+       <p class="msg err" id="fmsg"></p>
+       <button class="btn btn-sun btn-block">Confirmar e gerar agenda</button>
+       <button class="btn btn-red btn-block" type="button" id="canc">Cancelar orçamento</button>
+      </form>`}
+    </div>
+   </div>`;
+  const f = $('#ff');
+  if (f) {
+    const val = s => n(String(s || '').replace(/\./g, '').replace(',', '.'));
+    const upd = () => { $('#vfinal').textContent = brl(o.total - val(f.desconto.value) + val(f.acrescimo.value));
+      $('#parc').hidden = f.forma_pagamento.value !== 'cartao_credito'; $('#vpago').hidden = f.status_pagamento.value !== 'sinal_pago'; };
+    f.addEventListener('input', upd); f.addEventListener('change', upd);
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); $('#fmsg').textContent = '';
+      const itens = $$('.qitem').map(q => ({id: +q.dataset.id, data: $('[name=data]', q).value, hora: $('[name=hora]', q).value, local: $('[name=local]', q).value}));
+      if (itens.some(i => !i.data)) { $('#fmsg').textContent = 'Preencha a data de todos os passeios.'; return; }
+      try {
+        const r2 = await api('painel/confirmar', {codigo: o.codigo, forma_pagamento: f.forma_pagamento.value, parcelas: +f.parcelas.value,
+          desconto: val(f.desconto.value), acrescimo: val(f.acrescimo.value), status_pagamento: f.status_pagamento.value, valor_pago: val(f.valor_pago.value), observacoes: f.observacoes.value, itens});
+        atual = r2.orcamento; toast('Reserva confirmada e agenda gerada!'); mostrar();
+      } catch (err) { $('#fmsg').textContent = err.message; }
+    });
+  }
+  const pf = $('#pf');
+  if (pf) pf.addEventListener('submit', async e => { e.preventDefault();
+    try { await api('painel/pagamento', {codigo: o.codigo, status_pagamento: pf.status_pagamento.value, valor_pago: n(pf.valor_pago.value.replace(/\./g, '').replace(',', '.'))}); toast('Pagamento atualizado'); buscar(o.codigo); } catch (err) { toast(err.message); } });
+  const c = $('#canc');
+  if (c) c.addEventListener('click', () => {
+    const m = modal(`<div class="box-head"><h3>Cancelar ${esc(o.codigo)}?</h3><button class="x" data-close aria-label="Fechar">×</button></div>
+      <p>O orçamento fica marcado como cancelado${conf ? ' e os passeios saem da agenda' : ''}. Esta ação não pode ser desfeita.</p>
+      <div class="row2"><button class="btn btn-line" data-close>Voltar</button><button class="btn btn-red" id="ok">Cancelar orçamento</button></div>`);
+    $('#ok', m.el).onclick = async () => { try { await api('painel/cancelar', {codigo: o.codigo}); m.close(); toast('Orçamento cancelado'); buscar(o.codigo); } catch (err) { toast(err.message); } };
+  });
+}
+
+/* ---------------- Agenda ---------------- */
+async function agenda(arg) {
+  if (arg && /^\d{4}-\d{2}$/.test(arg)) mesRef = arg;
+  const [y, m] = mesRef.split('-').map(Number), fim = new Date(y, m, 0).getDate();
+  const mv = d => { const x = new Date(y, m - 1 + d, 15); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); };
+  V().innerHTML = `<div class="page-head"><div><h1>Agenda</h1><p>Passeios confirmados. Toque em “Realizado” depois de cada passeio.</p></div>
+    <div class="monthnav"><a class="btn btn-line btn-sm" href="#agenda-${mv(-1)}" aria-label="Mês anterior">‹</a><b>${esc(nomeMes(mesRef))}</b><a class="btn btn-line btn-sm" href="#agenda-${mv(1)}" aria-label="Próximo mês">›</a></div></div>
+    <div class="panel" id="ag"><p class="mini">Carregando…</p></div>`;
+  try {
+    const evs = await api(`painel/agenda&de=${mesRef}-01&ate=${mesRef}-${fim}`);
+    const dias = [...new Set(evs.map(e => e.data))];
+    const pax = evs.filter(e => e.status !== 'cancelado').reduce((s, e) => s + e.pessoas, 0);
+    $('#ag').innerHTML = (evs.length ? `<p class="mini" style="margin-bottom:6px">${evs.filter(e => e.status !== 'cancelado').length} passeio(s) · ${pax} pessoa(s) no mês</p>` : '') + (dias.length ? dias.map(d => `
+      <div class="day ${d === hoje() ? 'today' : ''}"><div class="d"><b>${d.slice(8)}</b><small>${esc(diaSem(d))}</small></div><div>${evs.filter(e => e.data === d).map(e => `
+       <div class="ev ${esc(e.status)}" data-id="${e.id}">
+        <div class="t"><span><span class="h">${esc(e.hora || '--:--')}</span> · ${esc(e.passeio)}</span><span>${chip(e.status)}</span></div>
+        <div class="m">${esc(e.cliente)} · ${e.pessoas} pessoa(s) · ${esc(e.local || 'local a combinar')}</div>
+        <div class="m"><a href="#confirmar-${esc(e.codigo)}">${esc(e.codigo)}</a> · ${chip(e.pagamento)} · ${brl(e.valor_pago)} de ${brl(e.valor_final)}</div>
+        <div class="a"><a class="btn btn-wa btn-sm" href="${waLink(e.whatsapp, `Olá, ${e.cliente.split(' ')[0]}! Confirmando seu passeio ${e.passeio} em ${dataBr(e.data)}${e.hora ? ' às ' + e.hora : ''}.`)}" target="_blank" rel="noopener">WhatsApp</a>
+        ${e.status === 'agendado' ? `<button class="btn btn-line btn-sm" data-st="realizado">Realizado</button><button class="btn btn-line btn-sm" data-edit>Alterar</button>` : `<button class="btn btn-line btn-sm" data-st="agendado">Reabrir</button>`}</div>
+       </div>`).join('')}</div></div>`).join('') : '<div class="empty"><b>Nenhum passeio neste mês</b>Os passeios aparecem aqui quando você confirma um código.</div>');
+    $('#ag').onclick = async e => {
+      const ev = e.target.closest('.ev'); if (!ev) return; const id = +ev.dataset.id, it = evs.find(x => x.id === id);
+      const st = e.target.closest('[data-st]');
+      if (st) { try { await api('painel/agenda/salvar', {id, status: st.dataset.st}); toast('Agenda atualizada'); agenda(); } catch (err) { toast(err.message); } }
+      if (e.target.closest('[data-edit]')) {
+        const md = modal(`<div class="box-head"><h3>${esc(it.passeio)}</h3><button class="x" data-close aria-label="Fechar">×</button></div>
+          <form class="form" id="ef"><div class="row2"><label class="f">Data<input type="date" name="data" value="${esc(it.data)}" required></label><label class="f">Horário<input type="time" name="hora" value="${esc(it.hora || '')}"></label></div>
+          <label class="f">Local de embarque<input name="local" value="${esc(it.local || '')}"></label>
+          <div class="row2"><button class="btn btn-red" type="button" id="cx">Cancelar passeio</button><button class="btn">Salvar</button></div></form>`);
+        $('#ef', md.el).onsubmit = async ev2 => { ev2.preventDefault(); try { await api('painel/agenda/salvar', {id, ...Object.fromEntries(new FormData(ev2.target))}); md.close(); toast('Salvo'); agenda(); } catch (err) { toast(err.message); } };
+        $('#cx', md.el).onclick = async () => { await api('painel/agenda/salvar', {id, status: 'cancelado'}); md.close(); agenda(); };
+      }
+    };
+  } catch (err) { falha(err); }
+}
+
+/* ---------------- Orçamentos ---------------- */
+async function orcamentos() {
+  V().innerHTML = `<div class="page-head"><div><h1>Orçamentos recebidos</h1><p>Todos os orçamentos enviados pelos clientes ao seu WhatsApp.</p></div></div>
+   <div class="panel"><form class="toolbar" id="of"><label class="f">Situação<select name="status"><option value="">Todas</option><option value="enviado">Aguardando</option><option value="confirmado">Confirmados</option><option value="cancelado">Cancelados</option></select></label>
+   <label class="f" style="flex:1">Buscar<input name="q" placeholder="Código, nome ou WhatsApp"></label><button class="btn">Filtrar</button></form>
+   <div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Código</th><th>Cliente</th><th>Enviado em</th><th class="n">Total</th><th>Situação</th></tr></thead><tbody id="ot"></tbody></table></div></div>`;
+  const load = async () => { const f = new FormData($('#of'));
+    try { const rows = await api(`painel/orcamentos&status=${encodeURIComponent(f.get('status'))}&q=${encodeURIComponent(f.get('q'))}`);
+      $('#ot').innerHTML = rows.length ? rows.map(o => `<tr class="click" data-c="${esc(o.codigo)}"><td><b>${esc(o.codigo)}</b></td><td>${esc(o.cliente_nome)}<br><small>${esc(fone(o.cliente_whatsapp))}</small></td><td>${esc(dataHoraBr(o.created_at))}</td><td class="n money">${brl(o.total_estimado)}${+o.tem_sob_consulta ? ' +' : ''}</td><td>${chip(o.status)}</td></tr>`).join('') : '<tr><td colspan="5"><div class="empty"><b>Nenhum orçamento</b></div></td></tr>';
+    } catch (err) { falha(err); } };
+  $('#of').addEventListener('submit', e => { e.preventDefault(); load(); });
+  $('#ot').addEventListener('click', e => { const tr = e.target.closest('[data-c]'); if (tr) location.hash = 'confirmar-' + tr.dataset.c; });
+  load();
+}
+
+/* ---------------- Catálogo ---------------- */
+let CAT = [];
+async function catalogo() {
+  V().innerHTML = `<div class="page-head"><div><h1>Meus passeios</h1><p>O que você cadastra aqui aparece no seu site.</p></div><button class="btn btn-sun" id="novo">Novo passeio</button></div><div class="cat" id="cat"><p class="mini">Carregando…</p></div>`;
+  $('#novo').onclick = () => editar({id: 0, nome: '', regiao: EMP.cidade_base || '', tipo: 'veiculo', inclui: [], obs: '', ordem: CAT.length + 1, ativo: 1, opcoes: [{rotulo: 'Carro privativo 1 a 4 pessoas', cap: 4, preco: ''}], extras: []});
+  try {
+    CAT = await api('painel/passeios');
+    $('#cat').innerHTML = CAT.length ? CAT.map(p => `<div class="pc ${p.ativo ? '' : 'off'}">${p.img ? `<img src="${esc(p.img)}" alt="">` : '<div class="ph"></div>'}
+      <div class="b"><h4>${esc(p.nome)}</h4><div class="m">${esc(p.regiao)} · ${p.opcoes.filter(o => o.ativo).map(o => brl(o.preco)).join(' / ')}${p.ativo ? '' : ' · oculto'}</div>
+      <button class="btn btn-line btn-sm" data-e="${p.id}" style="margin-top:auto">Editar</button></div></div>`).join('') : '<div class="empty"><b>Nenhum passeio</b>Cadastre o primeiro em “Novo passeio”.</div>';
+    $('#cat').onclick = e => { const b = e.target.closest('[data-e]'); if (b) editar(structuredClone(CAT.find(p => p.id === +b.dataset.e))); };
+  } catch (err) { falha(err); }
+}
+function editar(p) {
+  p.opcoes = p.opcoes.filter(o => o.ativo !== 0); p.extras = p.extras.filter(o => o.ativo !== 0);
+  const capLbl = {veiculo: 'Pessoas por veículo', buggy: 'Pessoas por veículo', pessoa: '—'};
+  const m = modal(`<div class="box-head"><h3>${p.id ? 'Editar passeio' : 'Novo passeio'}</h3><button class="x" data-close aria-label="Fechar">×</button></div>
+   <form class="form" id="pf2">
+    <div class="row2"><label class="f">Nome<input name="nome" value="${esc(p.nome)}" required></label><label class="f">Região / destino<input name="regiao" value="${esc(p.regiao)}"></label></div>
+    <div class="row2">
+     <label class="f">Como cobra<select name="tipo">
+      <option value="veiculo" ${p.tipo === 'veiculo' ? 'selected' : ''}>Por veículo (o preço é do carro)</option>
+      <option value="buggy" ${p.tipo === 'buggy' ? 'selected' : ''}>Por veículo, somando veículos (buggy, quadriciclo)</option>
+      <option value="pessoa" ${p.tipo === 'pessoa' ? 'selected' : ''}>Por pessoa</option></select></label>
+     <label class="f">Ordem no site<input name="ordem" type="number" value="${p.ordem}"></label>
+    </div>
+    <div class="f"><span>Opções de preço</span><div class="rhead"><span>Descrição</span><span class="ccap">Pessoas</span><span>Preço (R$)</span><span></span></div><div class="rows" id="ops"></div><button type="button" class="link" id="addo" style="justify-self:start">+ Adicionar opção</button></div>
+    <div class="f"><span>Serviços extras (cobrados por pessoa)</span><div class="rhead ex"><span>Descrição</span><span>Preço (R$)</span><span></span></div><div class="rows" id="exs"></div><button type="button" class="link" id="adde" style="justify-self:start">+ Adicionar extra</button></div>
+    <label class="f">O que está incluso (um item por linha)<textarea name="inclui">${esc(p.inclui.join('\n'))}</textarea></label>
+    <label class="f">Observações<textarea name="obs" placeholder="Ex.: day use não incluso, cerca de 5h na praia">${esc(p.obs || '')}</textarea></label>
+    <div class="f"><span>Foto</span><div class="imgpick"><img id="pimg" ${p.img ? `src="${esc(p.img)}"` : ''} alt=""><input type="file" accept="image/*" id="pfile"></div><p class="mini">${p.id ? 'A foto é enviada na hora.' : 'Salve o passeio primeiro; depois envie a foto.'}</p></div>
+    <label class="check"><input type="checkbox" name="ativo" ${p.ativo ? 'checked' : ''}> Mostrar no site</label>
+    <p class="msg err" id="pmsg"></p>
+    <button class="btn btn-sun btn-block">Salvar passeio</button>
+   </form>`, 'wide');
+  const row = (o, ex) => `<div class="rowx ${ex ? 'ex' : ''}"><input data-k="${ex ? 'nome' : 'rotulo'}" value="${esc(ex ? o.nome : o.rotulo)}" placeholder="${ex ? 'Ex.: Passeio de lancha' : 'Ex.: Carro 1 a 4 pessoas'}" aria-label="Descrição">${ex ? '' : `<input data-k="cap" type="number" min="1" value="${esc(o.cap)}" aria-label="Pessoas">`}<input data-k="preco" inputmode="decimal" value="${esc(typeof o.preco === 'number' ? o.preco.toFixed(2).replace('.', ',') : o.preco)}" placeholder="0,00" aria-label="Preço"><input type="hidden" data-k="id" value="${o.id || ''}"><button type="button" class="del" aria-label="Remover">×</button></div>`;
+  const draw = () => { $('#ops', m.el).innerHTML = p.opcoes.map(o => row(o, false)).join(''); $('#exs', m.el).innerHTML = p.extras.map(o => row(o, true)).join(''); };
+  const read = () => { const g = (sel, ex) => $$(sel + ' .rowx', m.el).map(r => Object.fromEntries($$('input', r).map(i => [i.dataset.k, i.value])));
+    p.opcoes = g('#ops'); p.extras = g('#exs'); };
+  draw();
+  $('#addo', m.el).onclick = () => { read(); p.opcoes.push({rotulo: '', cap: p.tipo === 'pessoa' ? 1 : 4, preco: ''}); draw(); };
+  $('#adde', m.el).onclick = () => { read(); p.extras.push({nome: '', preco: ''}); draw(); };
+  m.el.addEventListener('click', e => { const d = e.target.closest('.del'); if (d) { read(); const r = d.closest('.rowx'), ex = r.classList.contains('ex'); const i = $$((ex ? '#exs' : '#ops') + ' .rowx', m.el).indexOf(r); (ex ? p.extras : p.opcoes).splice(i, 1); draw(); } });
+  $('#pfile', m.el).onchange = async e => {
+    if (!p.id) { $('#pmsg', m.el).textContent = 'Salve o passeio antes de enviar a foto.'; return; }
+    try { $('#pmsg', m.el).textContent = 'Enviando foto…'; const r = await api('painel/upload', {foto: await fotoJpeg(e.target.files[0]), passeio_id: p.id, tipo: 'passeio'}); $('#pmsg', m.el).textContent = ''; $('#pimg', m.el).src = r.caminho; toast('Foto atualizada'); catalogo(); } catch (err) { $('#pmsg', m.el).textContent = err.message; }
+  };
+  $('#pf2', m.el).onsubmit = async e => {
+    e.preventDefault(); read(); const f = e.target;
+    const dec = v => String(v).replace(/\./g, '').replace(',', '.');
+    try {
+      const r = await api('painel/passeio/salvar', {id: p.id, nome: f.nome.value, regiao: f.regiao.value, tipo: f.tipo.value, ordem: +f.ordem.value,
+        inclui: f.inclui.value.split('\n'), obs: f.obs.value, ativo: f.ativo.checked ? 1 : 0,
+        opcoes: p.opcoes.map(o => ({id: +o.id || 0, rotulo: o.rotulo, cap: f.tipo.value === 'pessoa' ? 1 : +o.cap, preco: dec(o.preco)})),
+        extras: p.extras.map(o => ({id: +o.id || 0, nome: o.nome, preco: dec(o.preco)}))});
+      toast('Passeio salvo'); if (!p.id) { p.id = r.id; m.close(); catalogo(); } else { m.close(); catalogo(); }
+    } catch (err) { $('#pmsg', m.el).textContent = err.message; }
+  };
+}
+
+/* ---------------- Minha empresa ---------------- */
+function empresa() {
+  const e = EMP;
+  V().innerHTML = `<div class="page-head"><div><h1>Minha empresa</h1><p>Dados que aparecem no seu site. O WhatsApp abaixo é o que recebe os orçamentos.</p></div><a class="btn btn-line" href="index.html?e=${esc(e.slug)}" target="_blank" rel="noopener">Abrir meu site</a></div>
+   <div class="qgrid">
+    <form class="panel form" id="emf">
+     <div class="row2"><label class="f">Nome da empresa<input name="nome" value="${esc(e.nome)}" required></label><label class="f">WhatsApp (DDI + DDD)<input name="whatsapp" value="${esc(e.whatsapp)}" inputmode="tel" required></label></div>
+     <div class="row2"><label class="f">Instagram<input name="instagram" value="${esc(e.instagram || '')}" placeholder="@seuperfil"></label><label class="f">Cidade de saída<input name="cidade_base" value="${esc(e.cidade_base || '')}"></label></div>
+     <label class="f">Frase da capa<textarea name="frase_capa">${esc(e.frase_capa || '')}</textarea></label>
+     <label class="f">Sobre você (aparece no site)<textarea name="sobre">${esc(e.sobre || '')}</textarea></label>
+     <p class="msg err" id="emsg"></p><button class="btn btn-sun">Salvar</button>
+    </form>
+    <div class="panel form" id="imgs">
+     <h3 style="margin:0">Imagens</h3>
+     <div class="f"><span>Logo</span><div class="imgpick"><img src="${esc(e.logo || '')}" alt="" style="width:80px;height:80px;border-radius:50%"><input type="file" accept="image/*" data-up="logo"></div></div>
+     <div class="f"><span>Foto de capa</span><div class="imgpick"><img src="${esc(e.imagem_capa || '')}" alt=""><input type="file" accept="image/*" data-up="capa"></div></div>
+     <h3 style="margin:10px 0 0">Endereço do site</h3><p class="mini">index.html?e=${esc(e.slug)} · códigos começam com ${esc(e.codigo_prefixo)}-</p>
+     <h3 style="margin:10px 0 0">Senha</h3><button class="btn btn-line" id="trs">Trocar minha senha</button>
+    </div>
+   </div>`;
+  $('#emf').onsubmit = async ev => { ev.preventDefault(); $('#emsg').textContent = '';
+    try { await api('painel/empresa', Object.fromEntries(new FormData(ev.target))); toast('Dados salvos'); const r = await api('painel/eu'); EMP = r.empresa; $('#enome').textContent = EMP.nome; } catch (err) { $('#emsg').textContent = err.message; } };
+  $('#imgs').addEventListener('change', async ev => { const t = ev.target.closest('[data-up]'); if (!t) return;
+    try { toast('Enviando imagem…'); const r = await api('painel/upload', {foto: await fotoJpeg(t.files[0]), tipo: t.dataset.up}); t.previousElementSibling.src = r.caminho; toast('Imagem atualizada'); EMP[t.dataset.up === 'logo' ? 'logo' : 'imagem_capa'] = r.caminho; } catch (err) { toast(err.message); } });
+  $('#trs').onclick = () => { const m = modal(`<div class="box-head"><h3>Trocar senha</h3><button class="x" data-close aria-label="Fechar">×</button></div>
+    <form class="form" id="sf"><label class="f">Senha atual<input type="password" name="atual" required></label><label class="f">Nova senha (mínimo 8)<input type="password" name="nova" minlength="8" required></label><p class="msg err" id="smsg"></p><button class="btn">Salvar</button></form>`);
+    $('#sf', m.el).onsubmit = async ev => { ev.preventDefault(); try { await api('painel/senha', Object.fromEntries(new FormData(ev.target))); m.close(); toast('Senha alterada'); } catch (err) { $('#smsg', m.el).textContent = err.message; } }; };
+}
+
+boot();
+}
+</script>
+</body>
+</html>
