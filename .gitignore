@@ -1,5 +1,6 @@
 # Senhas e dados locais — nunca vão para o GitHub
 .env
+config.env
 .env.*
 !.env.exemplo
 .segredo

@@ -30,7 +30,7 @@ sem tocar nas tabelas do sistema. Ele **apaga e recria** as tabelas `guiat_*`: u
 2. Copie a pasta `servidor` para o servidor (ex.: `C:\passeios\servidor`) e, dentro dela:
    ```
    npm install
-   copy .env.exemplo .env      (e preencha as senhas, domínio e certificado)
+   copy .env.exemplo config.env   (e preencha as senhas, domínio e certificado)
    npm run fotos-severino      (envia as fotos do Severino para GUIAT/severino)
    npm start                   (teste: abra https://api.seudominio.com.br:444/saude)
    ```

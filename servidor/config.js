@@ -3,8 +3,9 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const arq = process.env.ENV_FILE || path.join(__dirname, '.env');
-if (fs.existsSync(arq)) {
+// Configuração: arquivo "config.env" (ou ".env") na pasta do servidor
+const arq = process.env.ENV_FILE || [path.join(__dirname, 'config.env'), path.join(__dirname, '.env')].find(f => fs.existsSync(f)) || '';
+if (arq && fs.existsSync(arq)) {
   for (const linha of fs.readFileSync(arq, 'utf8').split(/\r?\n/)) {
     const m = linha.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
     if (!m || linha.trim().startsWith('#')) continue;
