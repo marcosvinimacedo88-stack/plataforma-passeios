@@ -1,2 +1,2 @@
-// Endereço do servidor de aplicação (API). Troque pelo seu domínio com HTTPS.
-window.API_URL = 'https://api.seudominio.com.br:444';
+// Endereço do servidor de aplicação (API).
+window.API_URL = 'https://dill-unsoiled-onboard.ngrok-free.dev';
