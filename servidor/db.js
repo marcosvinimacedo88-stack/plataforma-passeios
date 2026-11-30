@@ -2,6 +2,10 @@
 const cfg = require('./config');
 let pool = null, lite = null, mssql = null;
 const SQLSRV = cfg.DB_DRIVER !== 'sqlite';
+/* Todas as tabelas da plataforma usam o prefixo (padrão "guiat_") para não se misturar com as do sistema */
+const TABELAS = ['orcamento_item_extras', 'orcamento_itens', 'orcamentos', 'passeio_extras', 'passeio_opcoes', 'passeios', 'empresas', 'usuarios', 'clientes', 'reservas', 'agenda'];
+const RE_TAB = new RegExp(`\\b(FROM|JOIN|INTO|UPDATE)\\s+(${TABELAS.join('|')})\\b`, 'gi');
+const prefixar = sql => sql.replace(RE_TAB, (m, k, t) => `${k} ${cfg.TABELA_PREFIXO}${t}`);
 
 const p2 = n => String(n).padStart(2, '0');
 const dt = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
@@ -32,6 +36,7 @@ async function iniciar() {
 /** Cria as funções de consulta; com "tr" (transação do SQL Server) as consultas rodam dentro dela */
 function conexao(tr = null) {
   async function q(sql, params = []) {
+    sql = prefixar(sql);
     if (!SQLSRV) {
       const st = lite.prepare(sql);
       const ps = params.map(v => typeof v === 'boolean' ? (v ? 1 : 0) : (v === undefined ? null : v));
@@ -70,4 +75,4 @@ async function transacao(fn) {
 
 const top = n => SQLSRV ? `TOP ${n} ` : '';
 const lim = n => SQLSRV ? '' : ` LIMIT ${n}`;
-module.exports = {iniciar, ...conexao(), transacao, top, lim, dt};
+module.exports = {iniciar, ...conexao(), transacao, top, lim, dt, prefixar};

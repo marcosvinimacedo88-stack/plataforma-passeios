@@ -1,33 +1,32 @@
 -- =====================================================================
 -- Plataforma de passeios (SaaS) – Microsoft SQL Server 2016+
--- Banco: passeios (banco PRÓPRIO da plataforma — não use o banco do seu sistema)
---   1) CREATE DATABASE passeios;
---   2) sqlcmd -S localhost -U realbras -d passeios -i schema_sqlserver.sql
--- ATENÇÃO: o script APAGA e recria as tabelas. Use só na instalação.
+-- Banco: manager. Todas as tabelas da plataforma começam com "guiat_"
+-- e o script só cria/apaga tabelas com esse prefixo (as do sistema não são tocadas).
+--   sqlcmd -S localhost -U realbras -d manager -i schema_sqlserver.sql
+-- ATENÇÃO: o script APAGA e recria as tabelas guiat_*. Use só na instalação.
 -- =====================================================================
 SET NOCOUNT ON;
 GO
 
-DROP TABLE IF EXISTS dbo.agenda;
-DROP TABLE IF EXISTS dbo.reservas;
-DROP TABLE IF EXISTS dbo.orcamento_item_extras;
-DROP TABLE IF EXISTS dbo.orcamento_itens;
-DROP TABLE IF EXISTS dbo.orcamentos;
-DROP TABLE IF EXISTS dbo.passeio_extras;
-DROP TABLE IF EXISTS dbo.passeio_opcoes;
-DROP TABLE IF EXISTS dbo.passeio_inclusos;   -- tabela da versão anterior
-DROP TABLE IF EXISTS dbo.passeios;
-DROP TABLE IF EXISTS dbo.clientes;
-DROP TABLE IF EXISTS dbo.usuarios;
-DROP TABLE IF EXISTS dbo.empresas;
+DROP TABLE IF EXISTS dbo.guiat_agenda;
+DROP TABLE IF EXISTS dbo.guiat_reservas;
+DROP TABLE IF EXISTS dbo.guiat_orcamento_item_extras;
+DROP TABLE IF EXISTS dbo.guiat_orcamento_itens;
+DROP TABLE IF EXISTS dbo.guiat_orcamentos;
+DROP TABLE IF EXISTS dbo.guiat_passeio_extras;
+DROP TABLE IF EXISTS dbo.guiat_passeio_opcoes;
+DROP TABLE IF EXISTS dbo.guiat_passeios;
+DROP TABLE IF EXISTS dbo.guiat_clientes;
+DROP TABLE IF EXISTS dbo.guiat_usuarios;
+DROP TABLE IF EXISTS dbo.guiat_empresas;
 GO
 
 -- ---------------------------------------------------------------------
 -- Empresas (cada cliente do SaaS: Severino Tour e os próximos)
 -- ---------------------------------------------------------------------
-CREATE TABLE dbo.empresas (
-  id              INT IDENTITY(1,1) CONSTRAINT pk_empresas PRIMARY KEY,
-  slug            VARCHAR(40)   NOT NULL CONSTRAINT uq_empresas_slug UNIQUE,     -- endereço: site.com.br/?e=slug
+CREATE TABLE dbo.guiat_empresas (
+  id              INT IDENTITY(1,1) CONSTRAINT guiat_pk_empresas PRIMARY KEY,
+  slug            VARCHAR(40)   NOT NULL CONSTRAINT guiat_uq_empresas_slug UNIQUE,     -- endereço: site.com.br/?e=slug
   nome            NVARCHAR(120) NOT NULL,
   whatsapp        VARCHAR(20)   NOT NULL,                                       -- recebe os orçamentos (DDI+DDD+número)
   instagram       VARCHAR(60)   NULL,
@@ -37,155 +36,155 @@ CREATE TABLE dbo.empresas (
   logo            NVARCHAR(255) NULL,
   imagem_capa     NVARCHAR(255) NULL,
   codigo_prefixo  VARCHAR(4)    NOT NULL,                                       -- ex.: SEV -> códigos SEV-7K3F9
-  ativo           BIT           NOT NULL CONSTRAINT df_emp_ativo DEFAULT 1,
-  created_at      DATETIME2(0)  NOT NULL CONSTRAINT df_emp_created DEFAULT SYSDATETIME()
+  ativo           BIT           NOT NULL CONSTRAINT guiat_df_emp_ativo DEFAULT 1,
+  created_at      DATETIME2(0)  NOT NULL CONSTRAINT guiat_df_emp_created DEFAULT SYSDATETIME()
 );
 
 -- Quem acessa os painéis: administrador da plataforma e usuários das empresas
-CREATE TABLE dbo.usuarios (
-  id              INT IDENTITY(1,1) CONSTRAINT pk_usuarios PRIMARY KEY,
-  empresa_id      INT NULL CONSTRAINT fk_usu_empresa REFERENCES dbo.empresas(id),
+CREATE TABLE dbo.guiat_usuarios (
+  id              INT IDENTITY(1,1) CONSTRAINT guiat_pk_usuarios PRIMARY KEY,
+  empresa_id      INT NULL CONSTRAINT guiat_fk_usu_empresa REFERENCES dbo.guiat_empresas(id),
   nome            NVARCHAR(120) NOT NULL,
-  login           VARCHAR(60)   NOT NULL CONSTRAINT uq_usuarios_login UNIQUE,
+  login           VARCHAR(60)   NOT NULL CONSTRAINT guiat_uq_usuarios_login UNIQUE,
   senha_hash      VARCHAR(255)  NOT NULL,
-  papel           VARCHAR(10)   NOT NULL CONSTRAINT ck_usu_papel CHECK (papel IN ('admin','empresa')),
-  trocar_senha    BIT           NOT NULL CONSTRAINT df_usu_trocar DEFAULT 1,
-  ativo           BIT           NOT NULL CONSTRAINT df_usu_ativo DEFAULT 1,
+  papel           VARCHAR(10)   NOT NULL CONSTRAINT guiat_ck_usu_papel CHECK (papel IN ('admin','empresa')),
+  trocar_senha    BIT           NOT NULL CONSTRAINT guiat_df_usu_trocar DEFAULT 1,
+  ativo           BIT           NOT NULL CONSTRAINT guiat_df_usu_ativo DEFAULT 1,
   ultimo_acesso   DATETIME2(0)  NULL,
-  created_at      DATETIME2(0)  NOT NULL CONSTRAINT df_usu_created DEFAULT SYSDATETIME(),
-  CONSTRAINT ck_usu_empresa CHECK (papel = 'admin' OR empresa_id IS NOT NULL)
+  created_at      DATETIME2(0)  NOT NULL CONSTRAINT guiat_df_usu_created DEFAULT SYSDATETIME(),
+  CONSTRAINT guiat_ck_usu_empresa CHECK (papel = 'admin' OR empresa_id IS NOT NULL)
 );
 
 -- Clientes finais (turistas). Uma conta serve para todas as empresas.
-CREATE TABLE dbo.clientes (
-  id              INT IDENTITY(1,1) CONSTRAINT pk_clientes PRIMARY KEY,
+CREATE TABLE dbo.guiat_clientes (
+  id              INT IDENTITY(1,1) CONSTRAINT guiat_pk_clientes PRIMARY KEY,
   nome            NVARCHAR(120) NOT NULL,
-  whatsapp        VARCHAR(20)   NOT NULL CONSTRAINT uq_clientes_whatsapp UNIQUE,
+  whatsapp        VARCHAR(20)   NOT NULL CONSTRAINT guiat_uq_clientes_whatsapp UNIQUE,
   email           NVARCHAR(150) NULL,
   senha_hash      VARCHAR(255)  NOT NULL,
   ultimo_acesso   DATETIME2(0)  NULL,
-  created_at      DATETIME2(0)  NOT NULL CONSTRAINT df_cli_created DEFAULT SYSDATETIME()
+  created_at      DATETIME2(0)  NOT NULL CONSTRAINT guiat_df_cli_created DEFAULT SYSDATETIME()
 );
 GO
 
 -- ---------------------------------------------------------------------
 -- Catálogo de cada empresa
 -- ---------------------------------------------------------------------
-CREATE TABLE dbo.passeios (
-  id            INT IDENTITY(1,1) CONSTRAINT pk_passeios PRIMARY KEY,
-  empresa_id    INT NOT NULL CONSTRAINT fk_pas_empresa REFERENCES dbo.empresas(id),
+CREATE TABLE dbo.guiat_passeios (
+  id            INT IDENTITY(1,1) CONSTRAINT guiat_pk_passeios PRIMARY KEY,
+  empresa_id    INT NOT NULL CONSTRAINT guiat_fk_pas_empresa REFERENCES dbo.guiat_empresas(id),
   nome          NVARCHAR(120) NOT NULL,
   regiao        NVARCHAR(60)  NOT NULL,
   imagem        NVARCHAR(255) NULL,
-  tipo_cobranca VARCHAR(10)   NOT NULL CONSTRAINT df_pas_tipo DEFAULT 'veiculo'
-                CONSTRAINT ck_pas_tipo CHECK (tipo_cobranca IN ('veiculo','buggy','pessoa')),
+  tipo_cobranca VARCHAR(10)   NOT NULL CONSTRAINT guiat_df_pas_tipo DEFAULT 'veiculo'
+                CONSTRAINT guiat_ck_pas_tipo CHECK (tipo_cobranca IN ('veiculo','buggy','pessoa')),
                 -- veiculo: preço da opção (carro) | buggy: preço x nº de veículos (capacidade) | pessoa: preço x pessoas
   inclui        NVARCHAR(MAX) NULL,      -- um item por linha
   observacoes   NVARCHAR(1000) NULL,
-  ordem         SMALLINT      NOT NULL CONSTRAINT df_pas_ordem DEFAULT 0,
-  ativo         BIT           NOT NULL CONSTRAINT df_pas_ativo DEFAULT 1,
-  created_at    DATETIME2(0)  NOT NULL CONSTRAINT df_pas_created DEFAULT SYSDATETIME()
+  ordem         SMALLINT      NOT NULL CONSTRAINT guiat_df_pas_ordem DEFAULT 0,
+  ativo         BIT           NOT NULL CONSTRAINT guiat_df_pas_ativo DEFAULT 1,
+  created_at    DATETIME2(0)  NOT NULL CONSTRAINT guiat_df_pas_created DEFAULT SYSDATETIME()
 );
-CREATE INDEX ix_pas_empresa ON dbo.passeios(empresa_id, ativo, ordem);
+CREATE INDEX guiat_ix_pas_empresa ON dbo.guiat_passeios(empresa_id, ativo, ordem);
 
-CREATE TABLE dbo.passeio_opcoes (
-  id          INT IDENTITY(1,1) CONSTRAINT pk_passeio_opcoes PRIMARY KEY,
-  passeio_id  INT NOT NULL CONSTRAINT fk_opc_passeio REFERENCES dbo.passeios(id) ON DELETE CASCADE,
+CREATE TABLE dbo.guiat_passeio_opcoes (
+  id          INT IDENTITY(1,1) CONSTRAINT guiat_pk_passeio_opcoes PRIMARY KEY,
+  passeio_id  INT NOT NULL CONSTRAINT guiat_fk_opc_passeio REFERENCES dbo.guiat_passeios(id) ON DELETE CASCADE,
   rotulo      NVARCHAR(120) NOT NULL,
   capacidade  TINYINT       NOT NULL,
   preco       DECIMAL(10,2) NOT NULL,
-  ordem       SMALLINT      NOT NULL CONSTRAINT df_opc_ordem DEFAULT 0,
-  ativo       BIT           NOT NULL CONSTRAINT df_opc_ativo DEFAULT 1
+  ordem       SMALLINT      NOT NULL CONSTRAINT guiat_df_opc_ordem DEFAULT 0,
+  ativo       BIT           NOT NULL CONSTRAINT guiat_df_opc_ativo DEFAULT 1
 );
 
-CREATE TABLE dbo.passeio_extras (
-  id          INT IDENTITY(1,1) CONSTRAINT pk_passeio_extras PRIMARY KEY,
-  passeio_id  INT NOT NULL CONSTRAINT fk_ext_passeio REFERENCES dbo.passeios(id) ON DELETE CASCADE,
+CREATE TABLE dbo.guiat_passeio_extras (
+  id          INT IDENTITY(1,1) CONSTRAINT guiat_pk_passeio_extras PRIMARY KEY,
+  passeio_id  INT NOT NULL CONSTRAINT guiat_fk_ext_passeio REFERENCES dbo.guiat_passeios(id) ON DELETE CASCADE,
   nome        NVARCHAR(120) NOT NULL,
   preco       DECIMAL(10,2) NOT NULL,            -- por pessoa
-  ordem       SMALLINT      NOT NULL CONSTRAINT df_ext_ordem DEFAULT 0,
-  ativo       BIT           NOT NULL CONSTRAINT df_ext_ativo DEFAULT 1
+  ordem       SMALLINT      NOT NULL CONSTRAINT guiat_df_ext_ordem DEFAULT 0,
+  ativo       BIT           NOT NULL CONSTRAINT guiat_df_ext_ativo DEFAULT 1
 );
 GO
 
 -- ---------------------------------------------------------------------
 -- Orçamentos (gerados quando o cliente envia pelo WhatsApp)
 -- ---------------------------------------------------------------------
-CREATE TABLE dbo.orcamentos (
-  id               INT IDENTITY(1,1) CONSTRAINT pk_orcamentos PRIMARY KEY,
-  empresa_id       INT NOT NULL CONSTRAINT fk_orc_empresa REFERENCES dbo.empresas(id),
-  cliente_id       INT NOT NULL CONSTRAINT fk_orc_cliente REFERENCES dbo.clientes(id),
-  codigo           VARCHAR(12)   NOT NULL CONSTRAINT uq_orc_codigo UNIQUE,
+CREATE TABLE dbo.guiat_orcamentos (
+  id               INT IDENTITY(1,1) CONSTRAINT guiat_pk_orcamentos PRIMARY KEY,
+  empresa_id       INT NOT NULL CONSTRAINT guiat_fk_orc_empresa REFERENCES dbo.guiat_empresas(id),
+  cliente_id       INT NOT NULL CONSTRAINT guiat_fk_orc_cliente REFERENCES dbo.guiat_clientes(id),
+  codigo           VARCHAR(12)   NOT NULL CONSTRAINT guiat_uq_orc_codigo UNIQUE,
   cliente_nome     NVARCHAR(120) NOT NULL,
   cliente_whatsapp VARCHAR(20)   NOT NULL,
   hospedagem       NVARCHAR(150) NULL,
   observacoes      NVARCHAR(1000) NULL,
-  total_estimado   DECIMAL(10,2) NOT NULL CONSTRAINT df_orc_total DEFAULT 0,
-  tem_sob_consulta BIT           NOT NULL CONSTRAINT df_orc_consulta DEFAULT 0,
-  status           VARCHAR(12)   NOT NULL CONSTRAINT df_orc_status DEFAULT 'enviado'
-                   CONSTRAINT ck_orc_status CHECK (status IN ('enviado','confirmado','cancelado')),
-  created_at       DATETIME2(0)  NOT NULL CONSTRAINT df_orc_created DEFAULT SYSDATETIME(),
+  total_estimado   DECIMAL(10,2) NOT NULL CONSTRAINT guiat_df_orc_total DEFAULT 0,
+  tem_sob_consulta BIT           NOT NULL CONSTRAINT guiat_df_orc_consulta DEFAULT 0,
+  status           VARCHAR(12)   NOT NULL CONSTRAINT guiat_df_orc_status DEFAULT 'enviado'
+                   CONSTRAINT guiat_ck_orc_status CHECK (status IN ('enviado','confirmado','cancelado')),
+  created_at       DATETIME2(0)  NOT NULL CONSTRAINT guiat_df_orc_created DEFAULT SYSDATETIME(),
   updated_at       DATETIME2(0)  NULL
 );
-CREATE INDEX ix_orc_empresa ON dbo.orcamentos(empresa_id, created_at);
-CREATE INDEX ix_orc_cliente ON dbo.orcamentos(cliente_id, created_at);
+CREATE INDEX guiat_ix_orc_empresa ON dbo.guiat_orcamentos(empresa_id, created_at);
+CREATE INDEX guiat_ix_orc_cliente ON dbo.guiat_orcamentos(cliente_id, created_at);
 
-CREATE TABLE dbo.orcamento_itens (
-  id            INT IDENTITY(1,1) CONSTRAINT pk_orcamento_itens PRIMARY KEY,
-  orcamento_id  INT NOT NULL CONSTRAINT fk_item_orc REFERENCES dbo.orcamentos(id) ON DELETE CASCADE,
-  passeio_id    INT NULL CONSTRAINT fk_item_passeio REFERENCES dbo.passeios(id),
+CREATE TABLE dbo.guiat_orcamento_itens (
+  id            INT IDENTITY(1,1) CONSTRAINT guiat_pk_orcamento_itens PRIMARY KEY,
+  orcamento_id  INT NOT NULL CONSTRAINT guiat_fk_item_orc REFERENCES dbo.guiat_orcamentos(id) ON DELETE CASCADE,
+  passeio_id    INT NULL CONSTRAINT guiat_fk_item_passeio REFERENCES dbo.guiat_passeios(id),
   passeio_nome  NVARCHAR(120) NOT NULL,
   data_passeio  DATE NULL,
   pessoas       TINYINT NOT NULL,
-  opcao_id      INT NULL CONSTRAINT fk_item_opcao REFERENCES dbo.passeio_opcoes(id),
+  opcao_id      INT NULL CONSTRAINT guiat_fk_item_opcao REFERENCES dbo.guiat_passeio_opcoes(id),
   opcao_rotulo  NVARCHAR(120) NULL,
-  qtd_veiculos  TINYINT NOT NULL CONSTRAINT df_item_qtd DEFAULT 1,
-  valor_base    DECIMAL(10,2) NOT NULL CONSTRAINT df_item_base DEFAULT 0,
-  sob_consulta  BIT NOT NULL CONSTRAINT df_item_consulta DEFAULT 0,
-  subtotal      DECIMAL(10,2) NOT NULL CONSTRAINT df_item_sub DEFAULT 0
+  qtd_veiculos  TINYINT NOT NULL CONSTRAINT guiat_df_item_qtd DEFAULT 1,
+  valor_base    DECIMAL(10,2) NOT NULL CONSTRAINT guiat_df_item_base DEFAULT 0,
+  sob_consulta  BIT NOT NULL CONSTRAINT guiat_df_item_consulta DEFAULT 0,
+  subtotal      DECIMAL(10,2) NOT NULL CONSTRAINT guiat_df_item_sub DEFAULT 0
 );
-CREATE INDEX ix_item_orc ON dbo.orcamento_itens(orcamento_id);
+CREATE INDEX guiat_ix_item_orc ON dbo.guiat_orcamento_itens(orcamento_id);
 
-CREATE TABLE dbo.orcamento_item_extras (
-  id          INT IDENTITY(1,1) CONSTRAINT pk_orcamento_item_extras PRIMARY KEY,
-  item_id     INT NOT NULL CONSTRAINT fk_ie_item REFERENCES dbo.orcamento_itens(id) ON DELETE CASCADE,
-  extra_id    INT NULL CONSTRAINT fk_ie_extra REFERENCES dbo.passeio_extras(id),
+CREATE TABLE dbo.guiat_orcamento_item_extras (
+  id          INT IDENTITY(1,1) CONSTRAINT guiat_pk_orcamento_item_extras PRIMARY KEY,
+  item_id     INT NOT NULL CONSTRAINT guiat_fk_ie_item REFERENCES dbo.guiat_orcamento_itens(id) ON DELETE CASCADE,
+  extra_id    INT NULL CONSTRAINT guiat_fk_ie_extra REFERENCES dbo.guiat_passeio_extras(id),
   nome        NVARCHAR(120) NOT NULL,
   preco_unit  DECIMAL(10,2) NOT NULL,
   quantidade  TINYINT NOT NULL,
   subtotal    DECIMAL(10,2) NOT NULL
 );
-CREATE INDEX ix_ie_item ON dbo.orcamento_item_extras(item_id);
+CREATE INDEX guiat_ix_ie_item ON dbo.guiat_orcamento_item_extras(item_id);
 GO
 
 -- ---------------------------------------------------------------------
 -- Reserva (orçamento fechado) e agenda do guia
 -- ---------------------------------------------------------------------
-CREATE TABLE dbo.reservas (
-  id                INT IDENTITY(1,1) CONSTRAINT pk_reservas PRIMARY KEY,
-  empresa_id        INT NOT NULL CONSTRAINT fk_res_empresa REFERENCES dbo.empresas(id),
-  orcamento_id      INT NOT NULL CONSTRAINT fk_res_orc REFERENCES dbo.orcamentos(id) CONSTRAINT uq_res_orc UNIQUE,
-  forma_pagamento   VARCHAR(20)   NOT NULL CONSTRAINT ck_res_forma
+CREATE TABLE dbo.guiat_reservas (
+  id                INT IDENTITY(1,1) CONSTRAINT guiat_pk_reservas PRIMARY KEY,
+  empresa_id        INT NOT NULL CONSTRAINT guiat_fk_res_empresa REFERENCES dbo.guiat_empresas(id),
+  orcamento_id      INT NOT NULL CONSTRAINT guiat_fk_res_orc REFERENCES dbo.guiat_orcamentos(id) CONSTRAINT guiat_uq_res_orc UNIQUE,
+  forma_pagamento   VARCHAR(20)   NOT NULL CONSTRAINT guiat_ck_res_forma
                     CHECK (forma_pagamento IN ('pix','cartao_credito','cartao_debito','dinheiro','transferencia','misto')),
-  parcelas          TINYINT       NOT NULL CONSTRAINT df_res_parc DEFAULT 1,
+  parcelas          TINYINT       NOT NULL CONSTRAINT guiat_df_res_parc DEFAULT 1,
   valor_orcado      DECIMAL(10,2) NOT NULL,
-  desconto          DECIMAL(10,2) NOT NULL CONSTRAINT df_res_desc DEFAULT 0,
-  acrescimo         DECIMAL(10,2) NOT NULL CONSTRAINT df_res_acres DEFAULT 0,   -- ex.: itens sob consulta
+  desconto          DECIMAL(10,2) NOT NULL CONSTRAINT guiat_df_res_desc DEFAULT 0,
+  acrescimo         DECIMAL(10,2) NOT NULL CONSTRAINT guiat_df_res_acres DEFAULT 0,   -- ex.: itens sob consulta
   valor_final       DECIMAL(10,2) NOT NULL,
-  valor_pago        DECIMAL(10,2) NOT NULL CONSTRAINT df_res_pago DEFAULT 0,    -- sinal ou total já recebido
-  status_pagamento  VARCHAR(12)   NOT NULL CONSTRAINT df_res_stpg DEFAULT 'pendente'
-                    CONSTRAINT ck_res_stpg CHECK (status_pagamento IN ('pendente','sinal_pago','pago')),
+  valor_pago        DECIMAL(10,2) NOT NULL CONSTRAINT guiat_df_res_pago DEFAULT 0,    -- sinal ou total já recebido
+  status_pagamento  VARCHAR(12)   NOT NULL CONSTRAINT guiat_df_res_stpg DEFAULT 'pendente'
+                    CONSTRAINT guiat_ck_res_stpg CHECK (status_pagamento IN ('pendente','sinal_pago','pago')),
   observacoes       NVARCHAR(1000) NULL,
-  usuario_id        INT NULL CONSTRAINT fk_res_usuario REFERENCES dbo.usuarios(id),
-  created_at        DATETIME2(0)  NOT NULL CONSTRAINT df_res_created DEFAULT SYSDATETIME()
+  usuario_id        INT NULL CONSTRAINT guiat_fk_res_usuario REFERENCES dbo.guiat_usuarios(id),
+  created_at        DATETIME2(0)  NOT NULL CONSTRAINT guiat_df_res_created DEFAULT SYSDATETIME()
 );
-CREATE INDEX ix_res_empresa ON dbo.reservas(empresa_id, created_at);
+CREATE INDEX guiat_ix_res_empresa ON dbo.guiat_reservas(empresa_id, created_at);
 
-CREATE TABLE dbo.agenda (
-  id                INT IDENTITY(1,1) CONSTRAINT pk_agenda PRIMARY KEY,
-  empresa_id        INT NOT NULL CONSTRAINT fk_ag_empresa REFERENCES dbo.empresas(id),
-  reserva_id        INT NOT NULL CONSTRAINT fk_ag_reserva REFERENCES dbo.reservas(id) ON DELETE CASCADE,
-  orcamento_item_id INT NULL CONSTRAINT fk_ag_item REFERENCES dbo.orcamento_itens(id),
+CREATE TABLE dbo.guiat_agenda (
+  id                INT IDENTITY(1,1) CONSTRAINT guiat_pk_agenda PRIMARY KEY,
+  empresa_id        INT NOT NULL CONSTRAINT guiat_fk_ag_empresa REFERENCES dbo.guiat_empresas(id),
+  reserva_id        INT NOT NULL CONSTRAINT guiat_fk_ag_reserva REFERENCES dbo.guiat_reservas(id) ON DELETE CASCADE,
+  orcamento_item_id INT NULL CONSTRAINT guiat_fk_ag_item REFERENCES dbo.guiat_orcamento_itens(id),
   data_passeio      DATE          NOT NULL,
   hora_saida        VARCHAR(5)    NULL,             -- HH:MM
   passeio_nome      NVARCHAR(120) NOT NULL,
@@ -193,34 +192,34 @@ CREATE TABLE dbo.agenda (
   cliente_whatsapp  VARCHAR(20)   NOT NULL,
   pessoas           TINYINT       NOT NULL,
   local_embarque    NVARCHAR(150) NULL,
-  status            VARCHAR(12)   NOT NULL CONSTRAINT df_ag_status DEFAULT 'agendado'
-                    CONSTRAINT ck_ag_status CHECK (status IN ('agendado','realizado','cancelado')),
+  status            VARCHAR(12)   NOT NULL CONSTRAINT guiat_df_ag_status DEFAULT 'agendado'
+                    CONSTRAINT guiat_ck_ag_status CHECK (status IN ('agendado','realizado','cancelado')),
   observacoes       NVARCHAR(500) NULL,
-  created_at        DATETIME2(0)  NOT NULL CONSTRAINT df_ag_created DEFAULT SYSDATETIME()
+  created_at        DATETIME2(0)  NOT NULL CONSTRAINT guiat_df_ag_created DEFAULT SYSDATETIME()
 );
-CREATE INDEX ix_ag_empresa_data ON dbo.agenda(empresa_id, data_passeio);
+CREATE INDEX guiat_ix_ag_empresa_data ON dbo.guiat_agenda(empresa_id, data_passeio);
 GO
 
 -- =====================================================================
 -- Dados iniciais
 -- =====================================================================
-SET IDENTITY_INSERT dbo.empresas ON;
-INSERT INTO dbo.empresas (id, slug, nome, whatsapp, instagram, cidade_base, frase_capa, sobre, logo, imagem_capa, codigo_prefixo) VALUES
+SET IDENTITY_INSERT dbo.guiat_empresas ON;
+INSERT INTO dbo.guiat_empresas (id, slug, nome, whatsapp, instagram, cidade_base, frase_capa, sobre, logo, imagem_capa, codigo_prefixo) VALUES
  (1,'severino',N'Severino Tour','5581999999999','severinotour',N'Porto de Galinhas',
   N'Escolha os passeios, a data e o número de pessoas. Você vê o valor na hora e envia o orçamento direto para o WhatsApp.',
   N'Os passeios são conduzidos pelo próprio Severino: ele responde seu orçamento no WhatsApp, combina o horário e busca você em Porto de Galinhas. Atendimento direto, sem intermediários.',
   'severino/logo.jpg','severino/capa.jpg','SEV');
-SET IDENTITY_INSERT dbo.empresas OFF;
+SET IDENTITY_INSERT dbo.guiat_empresas OFF;
 
 -- Senhas provisórias (o sistema obriga a troca no primeiro acesso):
 --   admin    / Admin@2026
 --   severino / Severino@2026
-INSERT INTO dbo.usuarios (empresa_id, nome, login, senha_hash, papel) VALUES
+INSERT INTO dbo.guiat_usuarios (empresa_id, nome, login, senha_hash, papel) VALUES
  (NULL, N'Administrador', 'admin',    'scrypt$e7cca203c6a62b9a3f6d20f65eac7b8e$d3756322a833ac894b3f2e7c081a4de74d82cd1d8709604adbbed60cdeeb920925c45d6712c31e204957ca56e03ad4f6c7bb09f63c1de372c8522df887d6719c', 'admin'),
  (1,    N'Severino',      'severino', 'scrypt$ca7cc264b6015def8f99eb498544b4cc$1b79fd8a668ed0c4e343bd1a88a26cb0cf73428f52bb468a22960fc892ce24e8ae9f39e0af50a5f509b55a9cbef476e184716e6bf6aecf0cc07fd96ebbcbbb70', 'empresa');
 
-SET IDENTITY_INSERT dbo.passeios ON;
-INSERT INTO dbo.passeios (id, empresa_id, nome, regiao, imagem, tipo_cobranca, inclui, observacoes, ordem) VALUES
+SET IDENTITY_INSERT dbo.guiat_passeios ON;
+INSERT INTO dbo.guiat_passeios (id, empresa_id, nome, regiao, imagem, tipo_cobranca, inclui, observacoes, ordem) VALUES
  (1,1,N'Maragogi',N'Alagoas','severino/maragogi.jpg','veiculo',
    N'Piscinas naturais' + CHAR(10) + N'Caminho de Moisés' + CHAR(10) + N'Praia de Antunes',
    N'Transporte privativo e lancha compartilhada. Day use não incluso. Cerca de 5h na praia.',1),
@@ -242,9 +241,9 @@ INSERT INTO dbo.passeios (id, empresa_id, nome, regiao, imagem, tipo_cobranca, i
  (7,1,N'Mergulho com cilindro',N'Porto de Galinhas','severino/mergulho.jpg','pessoa',
    N'Aula teórica' + CHAR(10) + N'Jangada até o mergulho' + CHAR(10) + N'Duração de 1h' + CHAR(10) + N'Mergulho de 20 minutos' + CHAR(10) + N'Fotos subaquáticas',
    N'Valor por pessoa.',7);
-SET IDENTITY_INSERT dbo.passeios OFF;
+SET IDENTITY_INSERT dbo.guiat_passeios OFF;
 
-INSERT INTO dbo.passeio_opcoes (passeio_id, rotulo, capacidade, preco, ordem) VALUES
+INSERT INTO dbo.guiat_passeio_opcoes (passeio_id, rotulo, capacidade, preco, ordem) VALUES
  (1,N'Carro privativo 1 a 4 pessoas',4,400.00,1),(1,N'Carro privativo 1 a 6 pessoas',6,500.00,2),
  (2,N'Carro privativo 1 a 4 pessoas',4,350.00,1),(2,N'Carro privativo 1 a 6 pessoas',6,450.00,2),
  (3,N'Carro privativo 1 a 4 pessoas',4,350.00,1),(3,N'Carro privativo 1 a 6 pessoas',6,450.00,2),
@@ -253,11 +252,11 @@ INSERT INTO dbo.passeio_opcoes (passeio_id, rotulo, capacidade, preco, ordem) VA
  (6,N'Carro privativo 1 a 4 pessoas',4,400.00,1),(6,N'Carro privativo 1 a 6 pessoas',6,500.00,2),
  (7,N'Passeio completo (por pessoa)',1,200.00,1);
 
-INSERT INTO dbo.passeio_extras (passeio_id, nome, preco, ordem) VALUES
+INSERT INTO dbo.guiat_passeio_extras (passeio_id, nome, preco, ordem) VALUES
  (1,N'Passeio de catamarã',100.00,1),(1,N'Passeio de lancha',150.00,2),
  (2,N'Passeio de catamarã', 80.00,1),(2,N'Passeio de lancha',100.00,2),
  (3,N'Travessia de lancha',100.00,1),(3,N'Passeio de jet ski',180.00,2);
 GO
 
-SELECT e.nome AS empresa, COUNT(p.id) AS passeios FROM dbo.empresas e LEFT JOIN dbo.passeios p ON p.empresa_id = e.id GROUP BY e.nome;
+SELECT e.nome AS empresa, COUNT(p.id) AS passeios FROM dbo.guiat_empresas e LEFT JOIN dbo.guiat_passeios p ON p.empresa_id = e.id GROUP BY e.nome;
 GO
