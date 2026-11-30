@@ -48,6 +48,11 @@ sem tocar nas tabelas do sistema. Ele **apaga e recria** as tabelas `guiat_*`: u
    nssm start PasseiosAPI
    ```
 
+## Ligar no dia a dia
+Dê dois cliques em `servidor\iniciar.bat`: ele abre o servidor e o ngrok, cada um numa janela.
+Para ligar sozinho quando o Windows iniciar, crie um atalho do `iniciar.bat` dentro da pasta
+que abre com **Win + R → `shell:startup`**.
+
 ## 3. Site na Vercel
 1. Edite `site/assets/config.js` com o endereço da API (`https://api.seudominio.com.br:444`).
 2. Na Vercel: **Add New → Project → importe este repositório**.
