@@ -3,7 +3,7 @@ const cfg = require('./config');
 let pool = null, lite = null, mssql = null;
 const SQLSRV = cfg.DB_DRIVER !== 'sqlite';
 /* Todas as tabelas da plataforma usam o prefixo (padrão "guiat_") para não se misturar com as do sistema */
-const TABELAS = ['orcamento_item_extras', 'orcamento_itens', 'orcamentos', 'passeio_extras', 'passeio_opcoes', 'passeios', 'empresas', 'usuarios', 'clientes', 'reservas', 'agenda', 'notas'];
+const TABELAS = ['orcamento_item_extras', 'orcamento_itens', 'orcamentos', 'passeio_extras', 'passeio_opcoes', 'passeios', 'empresas', 'usuarios', 'clientes', 'reservas', 'agenda', 'notas', 'categorias'];
 const RE_TAB = new RegExp(`\\b(FROM|JOIN|INTO|UPDATE)\\s+(${TABELAS.join('|')})\\b`, 'gi');
 const prefixar = sql => sql.replace(RE_TAB, (m, k, t) => `${k} ${cfg.TABELA_PREFIXO}${t}`);
 

@@ -17,6 +17,7 @@ DROP TABLE IF EXISTS dbo.guiat_orcamentos;
 DROP TABLE IF EXISTS dbo.guiat_passeio_extras;
 DROP TABLE IF EXISTS dbo.guiat_passeio_opcoes;
 DROP TABLE IF EXISTS dbo.guiat_passeios;
+DROP TABLE IF EXISTS dbo.guiat_categorias;
 DROP TABLE IF EXISTS dbo.guiat_clientes;
 DROP TABLE IF EXISTS dbo.guiat_usuarios;
 DROP TABLE IF EXISTS dbo.guiat_empresas;
@@ -84,9 +85,21 @@ GO
 -- ---------------------------------------------------------------------
 -- Catálogo de cada empresa
 -- ---------------------------------------------------------------------
+-- Categorias de serviço de cada empresa (ex.: Passeios privativos, Passeios coletivos)
+CREATE TABLE dbo.guiat_categorias (
+  id          INT IDENTITY(1,1) CONSTRAINT guiat_pk_categorias PRIMARY KEY,
+  empresa_id  INT NOT NULL CONSTRAINT guiat_fk_cat_empresa REFERENCES dbo.guiat_empresas(id),
+  nome        NVARCHAR(80)  NOT NULL,
+  descricao   NVARCHAR(300) NULL,
+  ordem       SMALLINT      NOT NULL CONSTRAINT guiat_df_cat_ordem DEFAULT 0,
+  ativo       BIT           NOT NULL CONSTRAINT guiat_df_cat_ativo DEFAULT 1
+);
+CREATE INDEX guiat_ix_cat_empresa ON dbo.guiat_categorias(empresa_id, ativo, ordem);
+
 CREATE TABLE dbo.guiat_passeios (
   id            INT IDENTITY(1,1) CONSTRAINT guiat_pk_passeios PRIMARY KEY,
   empresa_id    INT NOT NULL CONSTRAINT guiat_fk_pas_empresa REFERENCES dbo.guiat_empresas(id),
+  categoria_id  INT NULL CONSTRAINT guiat_fk_pas_categoria REFERENCES dbo.guiat_categorias(id),
   nome          NVARCHAR(120) NOT NULL,
   regiao        NVARCHAR(60)  NOT NULL,
   imagem        NVARCHAR(255) NULL,
@@ -289,6 +302,17 @@ INSERT INTO dbo.guiat_passeios (id, empresa_id, nome, regiao, imagem, tipo_cobra
    N'Aula teórica' + CHAR(10) + N'Jangada até o mergulho' + CHAR(10) + N'Duração de 1h' + CHAR(10) + N'Mergulho de 20 minutos' + CHAR(10) + N'Fotos subaquáticas',
    N'Valor por pessoa.',7);
 SET IDENTITY_INSERT dbo.guiat_passeios OFF;
+
+INSERT INTO dbo.guiat_categorias (empresa_id, nome, descricao, ordem)
+SELECT id, N'Passeios privativos', N'Carro exclusivo para o seu grupo.', 1 FROM dbo.guiat_empresas WHERE slug = 'severino'
+  AND NOT EXISTS (SELECT 1 FROM dbo.guiat_categorias c JOIN dbo.guiat_empresas e ON e.id = c.empresa_id WHERE e.slug = 'severino');
+INSERT INTO dbo.guiat_categorias (empresa_id, nome, descricao, ordem)
+SELECT id, N'Passeios coletivos', N'Saídas em grupo, com valor por pessoa.', 2 FROM dbo.guiat_empresas WHERE slug = 'severino'
+  AND (SELECT COUNT(*) FROM dbo.guiat_categorias c JOIN dbo.guiat_empresas e ON e.id = c.empresa_id WHERE e.slug = 'severino') = 1;
+UPDATE p SET categoria_id = c.id
+FROM dbo.guiat_passeios p JOIN dbo.guiat_empresas e ON e.id = p.empresa_id
+JOIN dbo.guiat_categorias c ON c.empresa_id = e.id AND c.nome = N'Passeios privativos'
+WHERE e.slug = 'severino' AND p.categoria_id IS NULL;
 
 INSERT INTO dbo.guiat_passeio_opcoes (passeio_id, rotulo, capacidade, preco, ordem) VALUES
  (1,N'Carro privativo 1 a 4 pessoas',4,400.00,1),(1,N'Carro privativo 1 a 6 pessoas',6,500.00,2),

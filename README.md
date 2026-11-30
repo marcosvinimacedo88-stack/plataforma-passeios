@@ -28,6 +28,7 @@ sem tocar nas tabelas do sistema. Ele **apaga e recria** as tabelas `guiat_*`: u
 ### Atualizações do banco (para quem já instalou)
 Rode no `manager`, uma vez, os scripts `servidor/sql/atualizacao_*.sql` que ainda não rodou (eles não apagam dados).
 - `atualizacao_002_nota_servico.sql`: nota de serviço.
+- `atualizacao_003_categorias.sql`: categorias de serviço.
 
 ## 2. Servidor de aplicação (Windows, no servidor da empresa)
 1. Instale o Node.js LTS (https://nodejs.org).

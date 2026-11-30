@@ -39,6 +39,12 @@
 .pc h4{font-size:17px;font-weight:800}
 .pc .m{font-size:14px;color:var(--muted)}
 .pc.off{opacity:.55}
+.cats{display:flex;gap:10px;flex-wrap:wrap}
+.catc{display:flex;align-items:center;gap:10px;border:1.5px solid #e4e8ee;background:#fff;border-radius:14px;padding:8px 8px 8px 14px}
+.catc b{font-size:15px}.catc small{color:var(--muted)}
+.catc.off{opacity:.55}
+.grp+.grp{margin-top:22px}
+.grp h3{font-size:18px;font-weight:800;margin-bottom:10px}
 .rows{display:grid;gap:8px}
 .rowx{display:grid;grid-template-columns:minmax(0,2fr) 90px 120px 44px;gap:8px;align-items:end}
 .rowx.ex{grid-template-columns:minmax(0,2fr) 120px 44px}
@@ -347,24 +353,50 @@ async function orcamentos() {
 }
 
 /* ---------------- Catálogo ---------------- */
-let CAT = [];
+let CAT = [], CATEG = [];
 async function catalogo() {
-  V().innerHTML = `<div class="page-head"><div><h1>Meus passeios</h1><p>O que você cadastra aqui aparece no seu site.</p></div><button class="btn btn-sun" id="novo">Novo passeio</button></div><div class="cat" id="cat"><p class="mini">Carregando…</p></div>`;
-  $('#novo').onclick = () => editar({id: 0, nome: '', regiao: EMP.cidade_base || '', tipo: 'veiculo', inclui: [], obs: '', ordem: CAT.length + 1, ativo: 1, opcoes: [{rotulo: 'Carro privativo 1 a 4 pessoas', cap: 4, preco: ''}], extras: []});
+  V().innerHTML = `<div class="page-head"><div><h1>Meus passeios</h1><p>O que você cadastra aqui aparece no seu site, separado por categoria.</p></div><button class="btn btn-sun" id="novo">Novo passeio</button></div>
+   <div class="panel"><div class="page-head" style="margin-bottom:12px"><div><h3 style="margin:0">Categorias</h3><p class="mini" style="margin:4px 0 0">Ex.: Passeios privativos, Passeios coletivos, Transfer. Categorias sem passeios não aparecem no site.</p></div><button class="btn btn-line btn-sm" id="ncat">Nova categoria</button></div>
+    <div class="cats" id="cats"></div></div>
+   <div id="cat"><p class="mini">Carregando…</p></div>`;
+  $('#novo').onclick = () => editar({id: 0, nome: '', regiao: EMP.cidade_base || '', categoria_id: CATEG.find(c => c.ativo)?.id || null, tipo: 'veiculo', inclui: [], obs: '', ordem: CAT.length + 1, ativo: 1, opcoes: [{rotulo: 'Carro privativo 1 a 4 pessoas', cap: 4, preco: ''}], extras: []});
+  $('#ncat').onclick = () => editarCat({id: 0, nome: '', descricao: '', ordem: CATEG.length + 1, ativo: 1});
   try {
-    CAT = await api('painel/passeios');
-    $('#cat').innerHTML = CAT.length ? CAT.map(p => `<div class="pc ${p.ativo ? '' : 'off'}">${p.img ? `<img src="${esc(p.img)}" alt="">` : '<div class="ph"></div>'}
+    [CAT, CATEG] = await Promise.all([api('painel/passeios'), api('painel/categorias')]);
+    $('#cats').innerHTML = CATEG.length ? CATEG.map(c => `<div class="catc ${c.ativo ? '' : 'off'}"><span><b>${esc(c.nome)}</b><br><small>${c.passeios} passeio(s)${c.ativo ? '' : ' · oculta'}</small></span><button class="btn btn-line btn-sm" data-ec="${c.id}">Editar</button></div>`).join('')
+      : '<p class="mini">Nenhuma categoria ainda. Sem categorias, os passeios aparecem todos juntos no site.</p>';
+    $('#cats').onclick = e => { const b = e.target.closest('[data-ec]'); if (b) editarCat({...CATEG.find(c => c.id === +b.dataset.ec)}); };
+    const card = p => `<div class="pc ${p.ativo ? '' : 'off'}">${p.img ? `<img src="${esc(p.img)}" alt="">` : '<div class="ph"></div>'}
       <div class="b"><h4>${esc(p.nome)}</h4><div class="m">${esc(p.regiao)} · ${p.opcoes.filter(o => o.ativo).map(o => brl(o.preco)).join(' / ')}${p.ativo ? '' : ' · oculto'}</div>
-      <button class="btn btn-line btn-sm" data-e="${p.id}" style="margin-top:auto">Editar</button></div></div>`).join('') : '<div class="empty"><b>Nenhum passeio</b>Cadastre o primeiro em “Novo passeio”.</div>';
+      <button class="btn btn-line btn-sm" data-e="${p.id}" style="margin-top:auto">Editar</button></div></div>`;
+    const grupos = CATEG.map(c => ({nome: c.nome, itens: CAT.filter(p => p.categoria_id === c.id)}));
+    const sem = CAT.filter(p => !CATEG.some(c => c.id === p.categoria_id));
+    if (sem.length) grupos.push({nome: CATEG.length ? 'Sem categoria' : 'Passeios', itens: sem});
+    $('#cat').innerHTML = CAT.length ? grupos.filter(g => g.itens.length || CATEG.length).map(g => `<div class="grp"><h3>${esc(g.nome)}</h3>${g.itens.length ? `<div class="cat">${g.itens.map(card).join('')}</div>` : '<p class="mini">Nenhum passeio nesta categoria ainda.</p>'}</div>`).join('')
+      : '<div class="empty"><b>Nenhum passeio</b>Cadastre o primeiro em “Novo passeio”.</div>';
     $('#cat').onclick = e => { const b = e.target.closest('[data-e]'); if (b) editar(structuredClone(CAT.find(p => p.id === +b.dataset.e))); };
   } catch (err) { falha(err); }
+}
+function editarCat(c) {
+  const m = modal(`<div class="box-head"><h3>${c.id ? 'Editar categoria' : 'Nova categoria'}</h3><button class="x" data-close aria-label="Fechar">×</button></div>
+   <form class="form" id="cf2">
+    <label class="f">Nome<input name="nome" value="${esc(c.nome)}" placeholder="Ex.: Passeios coletivos" required></label>
+    <label class="f">Descrição curta (aparece no site, opcional)<input name="descricao" value="${esc(c.descricao || '')}" placeholder="Ex.: Saídas em grupo, com valor por pessoa."></label>
+    <label class="f" style="max-width:160px">Ordem no site<input name="ordem" type="number" value="${esc(c.ordem)}"></label>
+    <label class="check"><input type="checkbox" name="ativo" ${c.ativo ? 'checked' : ''}> Mostrar no site</label>
+    <p class="msg err" id="cmsg2"></p><button class="btn btn-sun btn-block">Salvar categoria</button>
+   </form>`);
+  $('#cf2', m.el).onsubmit = async ev => { ev.preventDefault(); const f = ev.target;
+    try { await api('painel/categoria/salvar', {id: c.id, nome: f.nome.value, descricao: f.descricao.value, ordem: +f.ordem.value, ativo: f.ativo.checked ? 1 : 0}); m.close(); toast('Categoria salva'); catalogo(); }
+    catch (err) { $('#cmsg2', m.el).textContent = err.message; } };
 }
 function editar(p) {
   p.opcoes = p.opcoes.filter(o => o.ativo !== 0); p.extras = p.extras.filter(o => o.ativo !== 0);
   const capLbl = {veiculo: 'Pessoas por veículo', buggy: 'Pessoas por veículo', pessoa: '—'};
   const m = modal(`<div class="box-head"><h3>${p.id ? 'Editar passeio' : 'Novo passeio'}</h3><button class="x" data-close aria-label="Fechar">×</button></div>
    <form class="form" id="pf2">
-    <div class="row2"><label class="f">Nome<input name="nome" value="${esc(p.nome)}" required></label><label class="f">Região / destino<input name="regiao" value="${esc(p.regiao)}"></label></div>
+    <div class="row2"><label class="f">Nome<input name="nome" value="${esc(p.nome)}" required></label><label class="f">Categoria<select name="categoria_id"><option value="">Sem categoria</option>${CATEG.map(c => `<option value="${c.id}" ${c.id === p.categoria_id ? 'selected' : ''}>${esc(c.nome)}${c.ativo ? '' : ' (oculta)'}</option>`).join('')}</select></label></div>
+    <label class="f">Região / destino<input name="regiao" value="${esc(p.regiao)}"></label>
     <div class="row2">
      <label class="f">Como cobra<select name="tipo">
       <option value="veiculo" ${p.tipo === 'veiculo' ? 'selected' : ''}>Por veículo (o preço é do carro)</option>
@@ -397,7 +429,7 @@ function editar(p) {
     e.preventDefault(); read(); const f = e.target;
     const dec = v => String(v).replace(/\./g, '').replace(',', '.');
     try {
-      const r = await api('painel/passeio/salvar', {id: p.id, nome: f.nome.value, regiao: f.regiao.value, tipo: f.tipo.value, ordem: +f.ordem.value,
+      const r = await api('painel/passeio/salvar', {id: p.id, nome: f.nome.value, regiao: f.regiao.value, categoria_id: +f.categoria_id.value || 0, tipo: f.tipo.value, ordem: +f.ordem.value,
         inclui: f.inclui.value.split('\n'), obs: f.obs.value, ativo: f.ativo.checked ? 1 : 0,
         opcoes: p.opcoes.map(o => ({id: +o.id || 0, rotulo: o.rotulo, cap: f.tipo.value === 'pessoa' ? 1 : +o.cap, preco: dec(o.preco)})),
         extras: p.extras.map(o => ({id: +o.id || 0, nome: o.nome, preco: dec(o.preco)}))});

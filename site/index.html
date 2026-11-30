@@ -47,6 +47,10 @@ header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.9);backdrop
 .price small{display:block;font-size:13px;color:var(--muted)}
 .price b{font-family:Montserrat;font-size:24px;color:var(--ocean);white-space:nowrap}
 .add.on{background:var(--sun);color:#1b1100}
+.cat-sec+.cat-sec{margin-top:clamp(36px,5vw,56px)}
+.cat-h{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:10px;border-bottom:3px solid var(--sun)}
+.cat-h h3{font-size:clamp(22px,2.6vw,28px);font-weight:800}
+.cat-h p{margin:0;color:var(--muted)}
 
 .builder{background:var(--sand)}
 .bgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:26px;align-items:start}
@@ -149,7 +153,7 @@ footer a{font-weight:700}
     <div><h2>Nossos passeios</h2><p id="saida"></p></div>
     <div class="filters" id="filters"></div>
    </div>
-   <div class="grid" id="grid"></div>
+   <div id="grid"></div>
   </div>
  </section>
 
@@ -211,7 +215,7 @@ footer a{font-weight:700}
 {
 const {$, esc, brl, dataBr, dataHoraBr, hoje, fone, waLink, chip, NOMES, api, token, toast, modal} = App;
 const slug = new URLSearchParams(location.search).get('e') || '';
-let EMP = null, PLAT = {}, TOURS = [], cliente = null, cart = [], filtro = 'Todos';
+let EMP = null, PLAT = {}, TOURS = [], CATS = [], cliente = null, cart = [], filtro = 'todas';
 const byId = id => TOURS.find(t => t.id === id);
 const KEY = () => 'cart-' + (EMP ? EMP.slug : '');
 const save = () => { try { localStorage.setItem(KEY(), JSON.stringify(cart)); } catch (e) {} };
@@ -230,13 +234,26 @@ function calc(c) {
   return {t, o, base, label, qtd, ex, sub: base + ex.reduce((s, e) => s + e.sub, 0), consultar};
 }
 
+/* Grupos por categoria (só as que têm passeios); passeios sem categoria ficam em "Outros" */
+function grupos() {
+  const g = CATS.map(c => ({id: String(c.id), nome: c.nome, descricao: c.descricao, itens: TOURS.filter(t => t.categoria_id === c.id)})).filter(x => x.itens.length);
+  const soltos = TOURS.filter(t => !CATS.some(c => c.id === t.categoria_id));
+  if (soltos.length) g.push({id: 'outros', nome: g.length ? 'Outros' : 'Passeios', descricao: '', itens: soltos});
+  return g;
+}
 function renderFilters() {
-  const regs = ['Todos', ...new Set(TOURS.map(t => t.regiao))];
-  $('#filters').innerHTML = regs.length > 2 ? regs.map(r => `<button class="fchip" data-f="${esc(r)}" aria-pressed="${r === filtro}">${esc(r)}</button>`).join('') : '';
+  const g = grupos();
+  if (!g.some(x => x.id === filtro)) filtro = 'todas';
+  $('#filters').innerHTML = g.length > 1 ? [{id: 'todas', nome: 'Todos'}, ...g].map(x => `<button class="fchip" data-f="${esc(x.id)}" aria-pressed="${x.id === filtro}">${esc(x.nome)}</button>`).join('') : '';
 }
 function renderGrid() {
-  const list = TOURS.filter(t => filtro === 'Todos' || t.regiao === filtro);
-  $('#grid').innerHTML = list.length ? list.map(t => { const on = cart.some(c => c.id === t.id); return `
+  const g = grupos(), vis = filtro === 'todas' ? g : g.filter(x => x.id === filtro);
+  if (!TOURS.length) { $('#grid').innerHTML = '<div class="empty"><b>Nenhum passeio cadastrado ainda</b>Volte em breve.</div>'; return; }
+  $('#grid').innerHTML = vis.map(x => `<section class="cat-sec">${g.length > 1 ? `<div class="cat-h"><h3>${esc(x.nome)}</h3>${x.descricao ? `<p>${esc(x.descricao)}</p>` : ''}</div>` : ''}
+    <div class="grid">${x.itens.map(card).join('')}</div></section>`).join('');
+}
+function card(t) {
+  { const on = cart.some(c => c.id === t.id); return `
    <article class="tour">
     <figure>${t.img ? `<img src="${esc(t.img)}" alt="${esc(t.nome)}" loading="lazy">` : ''}<span class="tag">${esc(t.regiao)}</span></figure>
     <div class="body">
@@ -248,7 +265,7 @@ function renderGrid() {
       <button class="btn add ${on ? 'on' : ''}" data-add="${t.id}">${on ? '✓ Adicionado' : 'Adicionar'}</button>
      </div>
     </div>
-   </article>`; }).join('') : '<div class="empty"><b>Nenhum passeio cadastrado ainda</b>Volte em breve.</div>';
+   </article>`; }
 }
 function renderItems() {
   if (!cart.length) { $('#items').innerHTML = `<div class="empty"><b>Nenhum passeio ainda</b>Escolha um passeio acima para começar seu orçamento.<br><br><a class="btn btn-sun" href="#passeios">Ver passeios</a></div>`; return; }
@@ -384,7 +401,7 @@ function rodape() {
       $('#elist').innerHTML = d.empresas.map(e => `<a href="?e=${esc(e.slug)}">${e.logo ? `<img src="${esc(e.logo)}" alt="">` : '<img alt="">'}<span><b>${esc(e.nome)}</b><br><small>${esc(e.cidade_base || '')}</small></span></a>`).join('') || '<div class="empty"><b>Nenhuma empresa ativa</b></div>';
       rodape(); renderAcct(); return;
     }
-    EMP = d.empresa; TOURS = d.passeios;
+    EMP = d.empresa; TOURS = d.passeios; CATS = d.categorias || [];
     document.title = EMP.nome; $('#bname').textContent = EMP.nome;
     for (const [id, src] of [['#logo', EMP.logo], ['#flogo', EMP.logo]]) if (src) { $(id).src = src; $(id).hidden = false; }
     if (EMP.imagem_capa) $('#capa').src = EMP.imagem_capa; else $('#capa').remove();

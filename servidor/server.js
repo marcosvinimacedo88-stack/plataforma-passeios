@@ -73,7 +73,7 @@ async function catalogo(empresaId, todosItens = false) {
   const ops = await db.todos(`SELECT * FROM passeio_opcoes WHERE passeio_id IN (${ids})${f} ORDER BY ordem, id`);
   const exs = await db.todos(`SELECT * FROM passeio_extras WHERE passeio_id IN (${ids})${f} ORDER BY ordem, id`);
   return ps.map(p => ({
-    id: p.id, nome: p.nome, regiao: p.regiao, img: foto(p.imagem), tipo: p.tipo_cobranca, obs: p.observacoes, ordem: p.ordem, ativo: +p.ativo,
+    id: p.id, nome: p.nome, regiao: p.regiao, categoria_id: p.categoria_id || null, img: foto(p.imagem), tipo: p.tipo_cobranca, obs: p.observacoes, ordem: p.ordem, ativo: +p.ativo,
     inclui: String(p.inclui || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean),
     opcoes: ops.filter(o => o.passeio_id === p.id).map(o => ({id: o.id, rotulo: o.rotulo, cap: o.capacidade, preco: Number(o.preco), ativo: +o.ativo})),
     extras: exs.filter(x => x.passeio_id === p.id).map(x => ({id: x.id, nome: x.nome, preco: Number(x.preco), ativo: +x.ativo})),
@@ -219,7 +219,8 @@ R['empresa'] = async ({q}) => {
     return {empresa: null, empresas: lista.map(x => ({...x, logo: foto(x.logo)})), plataforma};
   }
   return {empresa: {slug: e.slug, nome: e.nome, whatsapp: e.whatsapp, instagram: e.instagram, cidade_base: e.cidade_base, frase_capa: e.frase_capa,
-    sobre: e.sobre, logo: foto(e.logo), imagem_capa: foto(e.imagem_capa)}, passeios: await catalogo(e.id), plataforma};
+    sobre: e.sobre, logo: foto(e.logo), imagem_capa: foto(e.imagem_capa)}, passeios: await catalogo(e.id),
+    categorias: await db.todos('SELECT id, nome, descricao FROM categorias WHERE empresa_id = ? AND ativo = 1 ORDER BY ordem, id', [e.id]), plataforma};
 };
 
 // ---------------- Conta do cliente ----------------
@@ -452,6 +453,21 @@ R['nota'] = async (ctx) => {   // público: quem tem o link vê a nota
   return montarNota(n);
 };
 R['painel/passeios'] = async (ctx) => { const [, e] = await empresaCtx(ctx); return catalogo(e.id, true); };
+R['painel/categorias'] = async (ctx) => {
+  const [, e] = await empresaCtx(ctx);
+  const cs = await db.todos('SELECT * FROM categorias WHERE empresa_id = ? ORDER BY ordem, id', [e.id]);
+  const ps = await db.todos('SELECT categoria_id FROM passeios WHERE empresa_id = ? AND ativo = 1', [e.id]);
+  return cs.map(c => ({id: c.id, nome: c.nome, descricao: c.descricao, ordem: c.ordem, ativo: +c.ativo, passeios: ps.filter(p => p.categoria_id === c.id).length}));
+};
+R['painel/categoria/salvar'] = async (ctx) => {
+  const [, e] = await empresaCtx(ctx), b = ctx.b;
+  const nome = txt(b.nome, 80); if (!nome) erro('Informe o nome da categoria');
+  const d = {nome, descricao: txt(b.descricao, 300), ordem: int(b.ordem), ativo: b.ativo === undefined || b.ativo ? 1 : 0};
+  let id = int(b.id);
+  if (id) { if (!+(await db.valor('SELECT COUNT(*) AS n FROM categorias WHERE id = ? AND empresa_id = ?', [id, e.id]))) erro('Categoria não encontrada', 404); await db.upd('categorias', d, id); }
+  else id = await db.ins('categorias', {...d, empresa_id: e.id});
+  return {ok: true, id};
+};
 R['painel/passeio/salvar'] = async (ctx) => {
   const [, e] = await empresaCtx(ctx), b = ctx.b;
   const nome = txt(b.nome, 120); if (!nome) erro('Informe o nome do passeio');
@@ -459,7 +475,11 @@ R['painel/passeio/salvar'] = async (ctx) => {
   const ops = (b.opcoes || []).filter(o => txt(o.rotulo, 120) && num(o.preco) > 0);
   if (!ops.length) erro('Cadastre pelo menos uma opção de preço');
   const dados = {nome, regiao: txt(b.regiao, 60) || e.cidade_base || '', tipo_cobranca: tipo, inclui: txt((b.inclui || []).join('\n'), 4000),
-    observacoes: txt(b.obs, 1000), ordem: int(b.ordem), ativo: b.ativo ? 1 : 0};
+    observacoes: txt(b.obs, 1000), ordem: int(b.ordem), ativo: b.ativo ? 1 : 0, categoria_id: null};
+  if (int(b.categoria_id)) {
+    if (!+(await db.valor('SELECT COUNT(*) AS n FROM categorias WHERE id = ? AND empresa_id = ?', [int(b.categoria_id), e.id]))) erro('Categoria inválida');
+    dados.categoria_id = int(b.categoria_id);
+  }
   let pid = int(b.id);
   await db.transacao(async t => {
     if (pid) { if (!+(await t.valor('SELECT COUNT(*) AS n FROM passeios WHERE id = ? AND empresa_id = ?', [pid, e.id]))) erro('Passeio não encontrado', 404); await t.upd('passeios', dados, pid); }
