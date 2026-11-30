@@ -62,13 +62,13 @@ window.App = (() => {
   /* Fotos servidas pela API: carregadas com o cabeçalho que pula o aviso do ngrok (plano gratuito) */
   const fotos = new Map();
   function foto(img) {
-    const s = img.getAttribute('src') || '';
-    if (!API || !s.startsWith(API) || img.dataset.fx === s) return;
+    const s = img.getAttribute('src') || '', abs = img.src || '';
+    if (!/\/foto\//.test(abs) || (API && !abs.startsWith(API)) || (!API && !abs.startsWith(location.origin)) || img.dataset.fx === s) return;
     img.dataset.fx = s;
     if (!fotos.has(s)) fotos.set(s, fetch(s, {headers: {'ngrok-skip-browser-warning': '1'}}).then(r => r.ok ? r.blob() : Promise.reject()).then(b => URL.createObjectURL(b)));
     fotos.get(s).then(u => { if (img.dataset.fx === s) img.src = u; }).catch(() => fotos.delete(s));
   }
-  if (/ngrok/.test(API)) new MutationObserver(ms => { for (const m of ms) {
+  if (window.API_NGROK || /ngrok/.test(API)) new MutationObserver(ms => { for (const m of ms) {
       if (m.type === 'attributes') { if (m.target.tagName === 'IMG') foto(m.target); continue; }
       for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === 'IMG') foto(n); else n.querySelectorAll?.('img').forEach(foto); } } })
     .observe(document, {childList: true, subtree: true, attributes: true, attributeFilter: ['src']});

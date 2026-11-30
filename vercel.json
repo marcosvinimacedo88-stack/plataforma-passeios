@@ -3,5 +3,26 @@
   "framework": null,
   "installCommand": "",
   "buildCommand": "",
-  "outputDirectory": "site"
+  "outputDirectory": "site",
+  "rewrites": [
+    {
+      "source": "/api",
+      "destination": "https://dill-unsoiled-onboard.ngrok-free.dev/api"
+    },
+    {
+      "source": "/foto/:caminho*",
+      "destination": "https://dill-unsoiled-onboard.ngrok-free.dev/foto/:caminho*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/assets/config.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ]
 }
