@@ -203,7 +203,8 @@ function mostrar() {
        <label class="f">Valor recebido<input name="valor_pago" inputmode="decimal" value="${n(r.valor_pago).toFixed(2).replace('.', ',')}"></label></div>
        <button class="btn btn-line">Atualizar pagamento</button>
       </form>
-      <a class="btn btn-sun btn-block" style="margin-top:12px" href="#agenda-${esc(o.agenda[0]?.data.slice(0, 7) || '')}">Ver na agenda</a>
+      <div id="notaBox" style="margin-top:14px"></div>
+      <a class="btn btn-line btn-block" style="margin-top:12px" href="#agenda-${esc(o.agenda[0]?.data.slice(0, 7) || '')}">Ver na agenda</a>
       <button class="btn btn-red btn-block" style="margin-top:8px" id="canc">Cancelar reserva</button>` : canc ? `<h3>Orçamento cancelado</h3><p class="mini">Este orçamento foi cancelado e não aparece na agenda.</p>` : `
       <h3>Fechar com o cliente</h3>
       <form class="form" id="ff">
@@ -246,6 +247,7 @@ function mostrar() {
       } catch (err) { $('#fmsg').textContent = err.message; }
     });
   }
+  if (conf) notaBox(o);
   const pf = $('#pf');
   if (pf) pf.addEventListener('submit', async e => { e.preventDefault();
     try { await api('painel/pagamento', {codigo: o.codigo, status_pagamento: pf.status_pagamento.value, valor_pago: n(pf.valor_pago.value.replace(/\./g, '').replace(',', '.'))}); toast('Pagamento atualizado'); buscar(o.codigo); } catch (err) { toast(err.message); } });
@@ -256,6 +258,40 @@ function mostrar() {
       <div class="row2"><button class="btn btn-line" data-close>Voltar</button><button class="btn btn-red" id="ok">Cancelar orçamento</button></div>`);
     $('#ok', m.el).onclick = async () => { try { await api('painel/cancelar', {codigo: o.codigo}); m.close(); toast('Orçamento cancelado'); buscar(o.codigo); } catch (err) { toast(err.message); } };
   });
+}
+
+/* ---------------- Nota de serviço ---------------- */
+const linkNota = tk => location.origin + location.pathname.replace(/[^/]*$/, '') + 'nota.html?t=' + encodeURIComponent(tk);
+async function notaBox(o) {
+  const box = $('#notaBox'); if (!box) return;
+  let n = null; try { n = (await api('painel/nota&codigo=' + encodeURIComponent(o.codigo))).nota; } catch (e) { /* segue sem nota */ }
+  if (!n) { box.innerHTML = `<button class="btn btn-sun btn-block" id="gnota">Gerar nota de serviço</button>`; $('#gnota').onclick = () => formNota(o, null); return; }
+  const url = linkNota(n.token), primeiro = o.cliente_nome.split(' ')[0];
+  const msg = `Olá, ${primeiro}! ✅ Sua reserva *${o.codigo}* está confirmada.\n\n📄 Nota de serviço nº *${n.numero}*:\n${url}\n\nQualquer dúvida, estou à disposição. ${EMP.nome}`;
+  box.innerHTML = `<div style="border:1.5px solid #e4e8ee;border-radius:14px;padding:12px;display:grid;gap:8px">
+    <b>Nota de serviço nº ${esc(n.numero)}</b>
+    <a class="btn btn-wa btn-block" href="${waLink(o.cliente_whatsapp, msg)}" target="_blank" rel="noopener">Enviar ao cliente pelo WhatsApp</a>
+    <div class="row2"><a class="btn btn-line btn-sm" href="${esc(url)}" target="_blank" rel="noopener">Abrir / PDF</a><button class="btn btn-line btn-sm" id="cnota">Copiar link</button></div>
+    <button class="link" id="enota" style="justify-self:start">Alterar CPF ou participantes</button></div>`;
+  $('#cnota').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Link copiado'); } catch (e) { toast(url); } };
+  $('#enota').onclick = () => formNota(o, n);
+}
+function formNota(o, n) {
+  const m = modal(`<div class="box-head"><h3>${n ? 'Nota ' + esc(n.numero) : 'Gerar nota de serviço'}</h3><button class="x" data-close aria-label="Fechar">×</button></div>
+   <form class="form" id="nf">
+    <label class="f">Nome do cliente<input name="cliente_nome" value="${esc(o.cliente_nome)}" required></label>
+    <label class="f">CPF do cliente (opcional)<input name="cliente_cpf" value="${esc(n?.cliente_cpf || '')}" inputmode="numeric" placeholder="000.000.000-00"></label>
+    <label class="f">Participantes (opcional)<input name="acompanhantes" value="${esc(n?.acompanhantes || '')}" placeholder="Ex.: Maria Silva e João Silva"></label>
+    <label class="f">Observações na nota (opcional)<textarea name="observacoes">${esc(n?.observacoes || '')}</textarea></label>
+    <p class="mini">Os dados da sua empresa, as condições e os meios de pagamento vêm de “Minha empresa”.</p>
+    <p class="msg err" id="nmsg"></p>
+    <button class="btn btn-sun btn-block">${n ? 'Salvar' : 'Gerar nota'}</button>
+   </form>`);
+  const cpf = $('[name=cliente_cpf]', m.el);
+  cpf.addEventListener('input', () => { const d = cpf.value.replace(/\D/g, '').slice(0, 11); cpf.value = d.length > 9 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : d.length > 6 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}` : d.length > 3 ? `${d.slice(0, 3)}.${d.slice(3)}` : d; });
+  $('#nf', m.el).onsubmit = async ev => { ev.preventDefault(); $('#nmsg', m.el).textContent = '';
+    try { const r = await api('painel/nota/emitir', {codigo: o.codigo, ...Object.fromEntries(new FormData(ev.target))}); m.close(); toast(`Nota ${r.numero} gerada`); notaBox(o); }
+    catch (err) { $('#nmsg', m.el).textContent = err.message; } };
 }
 
 /* ---------------- Agenda ---------------- */
@@ -389,7 +425,22 @@ function empresa() {
      <h3 style="margin:10px 0 0">Endereço do site</h3><p class="mini">index.html?e=${esc(e.slug)} · códigos começam com ${esc(e.codigo_prefixo)}-</p>
      <h3 style="margin:10px 0 0">Senha</h3><button class="btn btn-line" id="trs">Trocar minha senha</button>
     </div>
-   </div>`;
+   </div>
+   <form class="panel form" id="nfe">
+    <h3 style="margin:0">Dados da nota de serviço</h3>
+    <p class="mini" style="margin:0">Aparecem no topo e no rodapé de cada nota que você gerar.</p>
+    <div class="row2"><label class="f">Nome no topo da nota<input name="nota_titulo" value="${esc(e.nota_titulo || e.nome)}"></label><label class="f">Razão social / titular<input name="nota_titular" value="${esc(e.nota_titular || '')}"></label></div>
+    <div class="row2"><label class="f">CNPJ ou CPF<input name="nota_documento" value="${esc(e.nota_documento || '')}"></label><label class="f">Responsável (assinatura)<input name="nota_responsavel" value="${esc(e.nota_responsavel || '')}"></label></div>
+    <div class="row2"><label class="f">Endereço<input name="nota_endereco" value="${esc(e.nota_endereco || '')}"></label><label class="f">Cidade (para “Cidade, data”)<input name="nota_cidade" value="${esc(e.nota_cidade || '')}"></label></div>
+    <div class="row2"><label class="f">CEP<input name="nota_cep" value="${esc(e.nota_cep || '')}"></label><label class="f">E-mail<input name="nota_email" type="email" value="${esc(e.nota_email || '')}"></label></div>
+    <div class="row2"><label class="f">Outro telefone<input name="nota_telefone" value="${esc(e.nota_telefone || '')}" inputmode="tel"></label><label class="f">Facebook<input name="nota_facebook" value="${esc(e.nota_facebook || '')}"></label></div>
+    <label class="f">Meios de pagamento<input name="nota_meios_pagamento" value="${esc(e.nota_meios_pagamento || '')}" placeholder="Dinheiro, cartão de crédito, cartão de débito ou pix."></label>
+    <label class="f">Condições (sinal, cancelamento…)<textarea name="nota_condicoes">${esc(e.nota_condicoes || '')}</textarea></label>
+    <label class="f" style="max-width:260px">Número da próxima nota (se ainda não emitiu nenhuma pelo sistema)<input name="nota_numero_inicial" type="number" min="1" value="${esc(e.nota_numero_inicial || 1)}"></label>
+    <p class="msg err" id="nfmsg"></p><button class="btn btn-sun">Salvar dados da nota</button>
+   </form>`;
+  $('#nfe').onsubmit = async ev => { ev.preventDefault(); $('#nfmsg').textContent = '';
+    try { await api('painel/empresa/nota', Object.fromEntries(new FormData(ev.target))); toast('Dados da nota salvos'); const r = await api('painel/eu'); EMP = r.empresa; } catch (err) { $('#nfmsg').textContent = err.message; } };
   $('#emf').onsubmit = async ev => { ev.preventDefault(); $('#emsg').textContent = '';
     try { await api('painel/empresa', Object.fromEntries(new FormData(ev.target))); toast('Dados salvos'); const r = await api('painel/eu'); EMP = r.empresa; $('#enome').textContent = EMP.nome; } catch (err) { $('#emsg').textContent = err.message; } };
   $('#imgs').addEventListener('change', async ev => { const t = ev.target.closest('[data-up]'); if (!t) return;

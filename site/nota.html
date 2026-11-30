@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nota de serviço</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+/* Nota de serviço em A4: na tela aparece como uma folha; ao imprimir/salvar em PDF sai só a folha */
+:root{--ink:#16212c;--muted:#56626e;--line:#d9dde2;--band:#eef0f2;--title:#c4c7cb;--ocean:#0a4d8c;--sun:#f4a51c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#e6e9ed;color:var(--ink);font:14px/1.45 "Nunito Sans",Arial,sans-serif}
+.acoes{position:sticky;top:0;z-index:5;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:12px;background:#04192e}
+.acoes button,.acoes a{min-height:44px;padding:0 18px;border-radius:999px;border:0;font:700 14px Montserrat,sans-serif;cursor:pointer;display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
+.acoes .p{background:var(--sun);color:#1b1100}.acoes .s{background:#fff;color:#04192e}.acoes .w{background:#1faa59;color:#fff}
+.folha{width:210mm;max-width:100%;min-height:297mm;margin:20px auto;background:#fff;padding:14mm 13mm;box-shadow:0 10px 30px rgba(0,0,0,.15);display:flex;flex-direction:column}
+.topo{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:6px 18px;align-items:start}
+.topo h1{font:800 20px/1.15 Montserrat,Arial,sans-serif;margin:0 0 4px}
+.topo p{margin:0;font-size:12.5px}
+.ct p{display:flex;gap:6px;align-items:center}
+.ct svg{width:13px;height:13px;flex:none}
+.data{background:var(--band);border-radius:6px;padding:4px 10px;font-weight:800;font-size:12.5px;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.redes{grid-column:1/-1;background:var(--band);padding:5px 8px;margin-top:8px;font-size:12.5px;display:flex;gap:18px;flex-wrap:wrap}
+.redes span{display:flex;gap:6px;align-items:center}.redes svg{width:13px;height:13px}
+.tit{background:var(--title);font:800 19px Montserrat,Arial,sans-serif;padding:7px 8px;margin:14px 0 10px}
+.cli p{margin:2px 0;font-size:13px}.cli b{font-size:14px}
+.sec{background:var(--band);font:800 16px Montserrat,Arial,sans-serif;padding:6px 8px;margin:14px 0 6px}
+table{width:100%;border-collapse:collapse}
+th{font-size:11.5px;color:var(--muted);text-align:left;padding:6px;font-weight:800}
+th.n,td.n{text-align:right;white-space:nowrap}
+td{padding:7px 6px;vertical-align:top;border-top:1px solid var(--line);font-size:13px}
+td b{display:block;font-size:13.5px}
+td small{display:block;color:var(--muted);font-size:12.5px;line-height:1.5}
+.tot{margin-left:auto;width:min(330px,100%);margin-top:6px}
+.tot div{display:flex;justify-content:space-between;padding:4px 8px;font-size:13px}
+.tot .g{background:var(--band);font-weight:800;font-size:15px;padding:7px 8px}
+.txt{font-size:13px;white-space:pre-line;margin:4px 0}
+.lbl{font-weight:800;font-size:13px;margin:8px 0 2px}
+.local{text-align:center;font-weight:800;margin:26px 0 34px}
+.ass{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:auto;padding-top:10px}
+.ass div{border-top:1px solid #333;text-align:center;padding-top:4px;font-size:12.5px}
+.ass b{display:block}
+.rod{text-align:right;font-size:11px;color:var(--muted);margin-top:22px}
+.msg{max-width:520px;margin:60px auto;background:#fff;border-radius:16px;padding:30px;text-align:center}
+@media(max-width:700px){.folha{padding:18px 14px;min-height:0;margin:0}.topo{grid-template-columns:minmax(0,1fr)}.ass{grid-template-columns:1fr;gap:30px}}
+@media print{@page{size:A4;margin:0}html,body{background:#fff;margin:0}.acoes,.toast{display:none!important}
+ .folha{margin:0;box-shadow:none;width:210mm;min-height:295mm;padding:10mm 12mm}
+ .topo h1{font-size:18px}.topo p{font-size:11.5px}.redes{margin-top:6px;font-size:11.5px;padding:4px 8px}
+ .tit{font-size:17px;padding:5px 8px;margin:10px 0 8px}.cli p{font-size:12px;margin:1px 0}
+ .sec{font-size:14px;padding:4px 8px;margin:10px 0 4px}th{padding:4px 6px}td{padding:5px 6px;font-size:12px}td b{font-size:12.5px}td small{font-size:11.5px;line-height:1.35}
+ .tot div{padding:3px 8px;font-size:12px}.tot .g{font-size:14px;padding:5px 8px}.txt{font-size:12px;margin:2px 0}.lbl{font-size:12px;margin:6px 0 1px}
+ .local{margin:16px 0 26px}.ass div{font-size:11.5px}tr,.ass{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="acoes" id="bar" hidden>
+ <button class="p" id="pdf">Salvar em PDF / Imprimir</button>
+ <button class="s" id="copiar">Copiar link</button>
+</div>
+<div id="out"><div class="msg">Carregando a nota…</div></div>
+
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+<script>
+{
+const {$, esc, brl, dataBr, fone, api, toast} = App;
+const I = {
+  mail: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 5h20v14H2zm2 2v.5l8 5 8-5V7z"/></svg>',
+  tel: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>',
+  wa: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.4-6c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.7-1.7c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11.2 11.2 0 0 0 4.3 3.8c1.6.7 2.2.7 3 .6.5-.1 1.4-.6 1.6-1.1s.2-1 .1-1.1z"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2zM5 9h14v11H5z"/></svg>',
+  ig: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm0 2a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3zm5 3.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM17.5 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/></svg>',
+  fb: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 2h16a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2h-5v-7h2.5l.5-3h-3V8.5c0-.8.3-1.5 1.6-1.5H18V4.3A20 20 0 0 0 15.6 4C13.2 4 12 5.4 12 8v4H9.5v3H12v7H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/></svg>',
+};
+const tel = n => { const d = String(n || '').replace(/\D/g, ''); return d ? '+' + d.slice(0, 2) + ' ' + fone(d) : ''; };
+const t = new URLSearchParams(location.search).get('t') || '';
+
+(async () => {
+  try {
+    const n = await api('nota&t=' + encodeURIComponent(t)), e = n.empresa, p = n.pagamento;
+    document.title = `Nota de serviço ${n.numero} · ${e.titulo}`;
+    const emit = dataBr(n.emitida_em);
+    $('#out').innerHTML = `
+     <article class="folha">
+      <div class="topo">
+       <div><h1>${esc(e.titulo)}</h1>${e.titular ? `<p>${esc(e.titular)}</p>` : ''}${e.documento ? `<p>CNPJ/CPF: ${esc(e.documento)}</p>` : ''}${e.endereco ? `<p>${esc(e.endereco)}</p>` : ''}${e.cep ? `<p>CEP ${esc(e.cep)}</p>` : ''}</div>
+       <div class="ct">${e.email ? `<p>${I.mail}${esc(e.email)}</p>` : ''}${e.telefone ? `<p>${I.tel}${esc(tel(e.telefone))}</p>` : ''}${e.whatsapp ? `<p>${I.wa}${esc(tel(e.whatsapp))}</p>` : ''}</div>
+       <div class="data">${I.cal}${esc(emit)}</div>
+       ${e.instagram || e.facebook ? `<div class="redes">${e.instagram ? `<span>${I.ig}@${esc(e.instagram)}</span>` : ''}${e.facebook ? `<span>${I.fb}${esc(e.facebook)}</span>` : ''}</div>` : ''}
+      </div>
+      <div class="tit">Nota de serviço ${esc(n.numero)}</div>
+      <div class="cli"><p><b>Cliente: ${esc(n.cliente.nome)}</b></p>${n.cliente.cpf ? `<p>CPF: ${esc(n.cliente.cpf)}</p>` : ''}${n.cliente.telefone ? `<p>${esc(tel(n.cliente.telefone))}</p>` : ''}
+       ${n.acompanhantes ? `<p>Participantes: ${esc(n.acompanhantes)}</p>` : ''}<p style="color:var(--muted)">Reserva ${esc(n.codigo)}</p></div>
+      <div class="sec">Serviços</div>
+      <table>
+       <thead><tr><th>Descrição</th><th class="n">Preço unitário</th><th class="n">Qtd.</th><th class="n">Preço</th></tr></thead>
+       <tbody>${n.itens.map(i => `<tr><td><b>${esc(i.titulo)}</b>${i.linhas.map(l => `<small>${esc(l)}</small>`).join('')}</td><td class="n">${brl(i.valor)}</td><td class="n">1</td><td class="n">${brl(i.valor)}</td></tr>`).join('')}</tbody>
+      </table>
+      <div class="tot">
+       ${n.desconto || n.acrescimo ? `<div><span>Subtotal</span><span>${brl(n.subtotal)}</span></div>` : ''}
+       ${n.desconto ? `<div><span>Desconto</span><span>− ${brl(n.desconto)}</span></div>` : ''}
+       ${n.acrescimo ? `<div><span>Acréscimo</span><span>+ ${brl(n.acrescimo)}</span></div>` : ''}
+       <div class="g"><span>Total</span><span>${brl(n.total)}</span></div>
+      </div>
+      <div class="sec">Pagamento</div>
+      <p class="txt"><b>Forma combinada:</b> ${esc(p.forma)}${p.parcelas > 1 ? ` em ${p.parcelas}x` : ''}${p.pago ? ` · <b>Recebido:</b> ${brl(p.pago)}` : ''}${p.restante ? ` · <b>A pagar:</b> ${brl(p.restante)}` : ' · <b>Quitado</b>'}</p>
+      ${n.meios_pagamento ? `<p class="lbl">Meios de pagamento</p><p class="txt">${esc(n.meios_pagamento)}</p>` : ''}
+      ${n.condicoes ? `<p class="lbl">Condições</p><p class="txt">${esc(n.condicoes)}</p>` : ''}
+      ${n.observacoes ? `<p class="lbl">Observações</p><p class="txt">${esc(n.observacoes)}</p>` : ''}
+      <p class="local">${esc(e.cidade ? e.cidade + ', ' : '')}${esc(emit)}</p>
+      <div class="ass"><div><b>${esc(e.titulo)}</b>${esc(e.responsavel)}</div><div><b>${esc(n.cliente.nome)}</b>${n.cliente.cpf ? 'CPF ' + esc(n.cliente.cpf) : ''}</div></div>
+     </article>`;
+    $('#bar').hidden = false;
+  } catch (err) { $('#out').innerHTML = `<div class="msg"><b>Não foi possível abrir a nota</b><p>${esc(err.message)}</p></div>`; }
+})();
+$('#pdf').addEventListener('click', () => window.print());
+$('#copiar').addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.href); toast('Link copiado'); } catch (e) { toast('Copie o endereço na barra do navegador'); } });
+}
+</script>
+</body>
+</html>

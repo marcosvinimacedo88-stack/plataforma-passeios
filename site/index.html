@@ -319,7 +319,8 @@ async function historico() {
       <div class="top"><span><span class="code">${esc(o.codigo)}</span> · ${esc(o.empresa)} · ${esc(dataHoraBr(o.criado_em))}</span>${chip(o.status)}</div>
       <ul>${o.itens.map(i => { const a = o.agenda.find(x => x.passeio === i.passeio); return `<li>${esc(i.passeio)} · ${i.pessoas} pessoa(s) · ${esc(a ? dataBr(a.data) + (a.hora ? ' às ' + a.hora : '') : dataBr(i.data))}</li>`; }).join('')}</ul>
       <div class="tot"><span>${o.reserva ? `Valor fechado ${brl(o.reserva.valor_final)} · ${esc(NOMES[o.reserva.forma_pagamento])} · ${esc(NOMES[o.reserva.status_pagamento])}` : 'Total estimado ' + brl(o.total) + (o.sob_consulta ? ' + itens sob consulta' : '')}</span>
-      ${o.status === 'enviado' ? `<a href="${waLink(o.empresa_whatsapp, `Olá! Sobre o orçamento ${o.codigo}…`)}" target="_blank" rel="noopener">Falar no WhatsApp</a>` : ''}</div>
+      ${o.status === 'enviado' ? `<a href="${waLink(o.empresa_whatsapp, `Olá! Sobre o orçamento ${o.codigo}…`)}" target="_blank" rel="noopener">Falar no WhatsApp</a>` : ''}
+      ${o.nota ? `<a href="nota.html?t=${encodeURIComponent(o.nota.token)}" target="_blank" rel="noopener">Nota de serviço ${esc(o.nota.numero)}</a>` : ''}</div>
      </div>`).join('') : '<div class="empty"><b>Nenhum orçamento ainda</b>Monte seu roteiro e envie pelo WhatsApp.</div>';
   } catch (err) { $('#hist', m.el).innerHTML = `<p class="msg err">${esc(err.message)}</p>`; }
 }

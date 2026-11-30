@@ -25,6 +25,10 @@ Rode `servidor/sql/schema_sqlserver.sql` no banco `manager` (SSMS ou
 Todas as tabelas da plataforma começam com **`guiat_`**; o script só cria e apaga tabelas com esse prefixo,
 sem tocar nas tabelas do sistema. Ele **apaga e recria** as tabelas `guiat_*`: use só na instalação.
 
+### Atualizações do banco (para quem já instalou)
+Rode no `manager`, uma vez, os scripts `servidor/sql/atualizacao_*.sql` que ainda não rodou (eles não apagam dados).
+- `atualizacao_002_nota_servico.sql`: nota de serviço.
+
 ## 2. Servidor de aplicação (Windows, no servidor da empresa)
 1. Instale o Node.js LTS (https://nodejs.org).
 2. Copie a pasta `servidor` para o servidor (ex.: `C:\passeios\servidor`) e, dentro dela:

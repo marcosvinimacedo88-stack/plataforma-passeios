@@ -8,6 +8,7 @@
 SET NOCOUNT ON;
 GO
 
+DROP TABLE IF EXISTS dbo.guiat_notas;
 DROP TABLE IF EXISTS dbo.guiat_agenda;
 DROP TABLE IF EXISTS dbo.guiat_reservas;
 DROP TABLE IF EXISTS dbo.guiat_orcamento_item_extras;
@@ -36,6 +37,19 @@ CREATE TABLE dbo.guiat_empresas (
   logo            NVARCHAR(255) NULL,
   imagem_capa     NVARCHAR(255) NULL,
   codigo_prefixo  VARCHAR(4)    NOT NULL,                                       -- ex.: SEV -> códigos SEV-7K3F9
+  nota_titulo          NVARCHAR(150)  NULL,      -- nome no topo da nota
+  nota_titular         NVARCHAR(150)  NULL,      -- razão social / titular
+  nota_documento       VARCHAR(30)    NULL,      -- CNPJ ou CPF
+  nota_endereco        NVARCHAR(200)  NULL,
+  nota_cidade          NVARCHAR(80)   NULL,      -- usada em "Cidade, data"
+  nota_cep             VARCHAR(10)    NULL,
+  nota_email           NVARCHAR(150)  NULL,
+  nota_telefone        VARCHAR(20)    NULL,
+  nota_facebook        NVARCHAR(80)   NULL,
+  nota_responsavel     NVARCHAR(120)  NULL,      -- quem assina
+  nota_meios_pagamento NVARCHAR(300)  NULL,
+  nota_condicoes       NVARCHAR(1000) NULL,      -- sinal, cancelamento etc.
+  nota_numero_inicial  INT            NOT NULL CONSTRAINT guiat_df_emp_nota_ini DEFAULT 1,
   ativo           BIT           NOT NULL CONSTRAINT guiat_df_emp_ativo DEFAULT 1,
   created_at      DATETIME2(0)  NOT NULL CONSTRAINT guiat_df_emp_created DEFAULT SYSDATETIME()
 );
@@ -198,6 +212,22 @@ CREATE TABLE dbo.guiat_agenda (
   created_at        DATETIME2(0)  NOT NULL CONSTRAINT guiat_df_ag_created DEFAULT SYSDATETIME()
 );
 CREATE INDEX guiat_ix_ag_empresa_data ON dbo.guiat_agenda(empresa_id, data_passeio);
+
+-- Notas de serviço (uma por reserva; numeração por empresa e ano: 081-2026)
+CREATE TABLE dbo.guiat_notas (
+  id                INT IDENTITY(1,1) CONSTRAINT guiat_pk_notas PRIMARY KEY,
+  empresa_id        INT NOT NULL CONSTRAINT guiat_fk_nota_empresa REFERENCES dbo.guiat_empresas(id),
+  reserva_id        INT NOT NULL CONSTRAINT guiat_fk_nota_reserva REFERENCES dbo.guiat_reservas(id) CONSTRAINT guiat_uq_nota_reserva UNIQUE,
+  numero            INT NOT NULL,
+  ano               SMALLINT NOT NULL,
+  cliente_nome      NVARCHAR(150) NOT NULL,
+  cliente_cpf       VARCHAR(20)   NULL,
+  cliente_telefone  VARCHAR(20)   NULL,
+  acompanhantes     NVARCHAR(500) NULL,
+  observacoes       NVARCHAR(1000) NULL,
+  emitida_em        DATETIME2(0)  NOT NULL CONSTRAINT guiat_df_nota_emitida DEFAULT SYSDATETIME(),
+  CONSTRAINT guiat_uq_nota_numero UNIQUE (empresa_id, ano, numero)
+);
 GO
 
 -- =====================================================================
@@ -217,6 +247,23 @@ SET IDENTITY_INSERT dbo.guiat_empresas OFF;
 INSERT INTO dbo.guiat_usuarios (empresa_id, nome, login, senha_hash, papel) VALUES
  (NULL, N'Administrador', 'admin',    'scrypt$e7cca203c6a62b9a3f6d20f65eac7b8e$d3756322a833ac894b3f2e7c081a4de74d82cd1d8709604adbbed60cdeeb920925c45d6712c31e204957ca56e03ad4f6c7bb09f63c1de372c8522df887d6719c', 'admin'),
  (1,    N'Severino',      'severino', 'scrypt$ca7cc264b6015def8f99eb498544b4cc$1b79fd8a668ed0c4e343bd1a88a26cb0cf73428f52bb468a22960fc892ce24e8ae9f39e0af50a5f509b55a9cbef476e184716e6bf6aecf0cc07fd96ebbcbbb70', 'empresa');
+
+UPDATE dbo.guiat_empresas SET
+  nota_titulo = N'Severinotuor Passeios e Transfer',
+  nota_titular = N'SEVERINO GAUDENCIO DE SENA 03620473404',
+  nota_documento = '38.481.934/0001-65',
+  nota_endereco = N'Nossa Senhora do Ó, Ipojuca-PE',
+  nota_cidade = N'Ipojuca',
+  nota_cep = '55592-000',
+  nota_email = N'severino_gaudencio@hotmail.com',
+  nota_telefone = '5581994926285',
+  nota_facebook = N'severinotuor',
+  nota_responsavel = N'Severino Gaudêncio',
+  nota_meios_pagamento = N'Dinheiro, cartão de crédito, cartão de débito ou pix.',
+  nota_condicoes = N'Para agendamento trabalhamos com um sinal de 20% do valor total.' + CHAR(10) +
+                   N'Não fazemos reembolso do sinal em caso de cancelamento. Só em caso de doenças com atestado médico 24 horas antes.',
+  nota_numero_inicial = 81
+WHERE slug = 'severino';
 
 SET IDENTITY_INSERT dbo.guiat_passeios ON;
 INSERT INTO dbo.guiat_passeios (id, empresa_id, nome, regiao, imagem, tipo_cobranca, inclui, observacoes, ordem) VALUES

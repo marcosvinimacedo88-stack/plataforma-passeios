@@ -144,6 +144,39 @@ async function indicadores(empresaId) {
   return {total: conv(tot), por_empresa: pe, serie: Object.values(serie)};
 }
 
+/* ---------- Nota de serviço ---------- */
+const NOMES_PG = {pix: 'Pix', cartao_credito: 'Cartão de crédito', cartao_debito: 'Cartão de débito', dinheiro: 'Dinheiro', transferencia: 'Transferência', misto: 'Misto'};
+const numeroNota = n => String(n.numero).padStart(3, '0') + '-' + n.ano;
+async function montarNota(n) {
+  const e = await db.um('SELECT * FROM empresas WHERE id = ?', [n.empresa_id]);
+  const r = await db.um('SELECT * FROM reservas WHERE id = ?', [n.reserva_id]);
+  const o = await db.um('SELECT * FROM orcamentos WHERE id = ?', [r.orcamento_id]);
+  const comp = await orcamentoCompleto(o);
+  const itens = comp.itens.map(i => {
+    const a = comp.agenda.find(x => x.passeio === i.passeio) || {};
+    const linhas = [];
+    if (i.opcao) linhas.push((i.qtd > 1 ? i.qtd + ' × ' : '') + i.opcao);
+    for (const x of i.extras) linhas.push(`${x.nome}: ${x.qtd} × ${brl(x.preco)}`);
+    linhas.push(`Data: ${dataBr(a.data || i.data)}` + (a.hora ? ` · Horário de saída: ${a.hora}` : ''));
+    linhas.push(`Pessoas: ${i.pessoas}` + (a.local ? ` · Embarque: ${a.local}` : ''));
+    if (i.sob_consulta) linhas.push('Transporte combinado à parte');
+    return {titulo: i.passeio, linhas, valor: i.subtotal};
+  });
+  const final = Number(r.valor_final), pago = Number(r.valor_pago);
+  return {
+    numero: numeroNota(n), codigo: o.codigo, emitida_em: n.emitida_em,
+    empresa: {titulo: e.nota_titulo || e.nome, titular: e.nota_titular, documento: e.nota_documento, endereco: e.nota_endereco,
+      cep: e.nota_cep, email: e.nota_email, telefone: e.nota_telefone, whatsapp: e.whatsapp, instagram: e.instagram, facebook: e.nota_facebook,
+      cidade: e.nota_cidade || e.cidade_base, responsavel: e.nota_responsavel || e.nome, logo: foto(e.logo)},
+    cliente: {nome: n.cliente_nome, cpf: n.cliente_cpf, telefone: n.cliente_telefone},
+    acompanhantes: n.acompanhantes, observacoes: n.observacoes, itens,
+    subtotal: Number(r.valor_orcado), desconto: Number(r.desconto), acrescimo: Number(r.acrescimo), total: final,
+    pagamento: {forma: NOMES_PG[r.forma_pagamento] || r.forma_pagamento, parcelas: r.parcelas, status: r.status_pagamento, pago, restante: Math.max(0, Math.round((final - pago) * 100) / 100)},
+    meios_pagamento: e.nota_meios_pagamento, condicoes: e.nota_condicoes,
+  };
+}
+const notaToken = n => token({t: 'nota', id: n.id}, 3650);
+
 // ---------------------------------------------------------------------
 // Autenticação
 // ---------------------------------------------------------------------
@@ -214,7 +247,12 @@ R['cliente/orcamentos'] = async (ctx) => {
   const os = await db.todos(`SELECT ${db.top(50)}o.*, e.nome AS empresa_nome, e.slug AS empresa_slug, e.whatsapp AS empresa_whatsapp
     FROM orcamentos o JOIN empresas e ON e.id = o.empresa_id WHERE o.cliente_id = ? ORDER BY o.created_at DESC${db.lim(50)}`, [c.id]);
   const out = [];
-  for (const o of os) out.push({...(await orcamentoCompleto(o)), empresa: o.empresa_nome, empresa_slug: o.empresa_slug, empresa_whatsapp: o.empresa_whatsapp});
+  for (const o of os) {
+    const comp = await orcamentoCompleto(o);
+    const r = comp.reserva ? await db.um('SELECT id FROM reservas WHERE orcamento_id = ?', [o.id]) : null;
+    const n = r ? await db.um('SELECT * FROM notas WHERE reserva_id = ?', [r.id]) : null;
+    out.push({...comp, empresa: o.empresa_nome, empresa_slug: o.empresa_slug, empresa_whatsapp: o.empresa_whatsapp, nota: n ? {numero: numeroNota(n), token: notaToken(n)} : null});
+  }
   return out;
 };
 
@@ -379,6 +417,40 @@ R['painel/agenda/salvar'] = async (ctx) => {
   await db.upd('agenda', d, a.id);
   return {ok: true};
 };
+R['painel/nota'] = async (ctx) => {   // nota já emitida para um orçamento (ou null)
+  const [, e] = await empresaCtx(ctx);
+  const o = await db.um('SELECT * FROM orcamentos WHERE codigo = ? AND empresa_id = ?', [String(ctx.q.get('codigo') || '').toUpperCase(), e.id]);
+  const r = o ? await db.um('SELECT id FROM reservas WHERE orcamento_id = ?', [o.id]) : null;
+  const n = r ? await db.um('SELECT * FROM notas WHERE reserva_id = ?', [r.id]) : null;
+  return {nota: n ? {numero: numeroNota(n), token: notaToken(n), cliente_cpf: n.cliente_cpf, acompanhantes: n.acompanhantes, observacoes: n.observacoes, emitida_em: n.emitida_em} : null};
+};
+R['painel/nota/emitir'] = async (ctx) => {   // gera (ou atualiza) a nota de serviço de uma reserva confirmada
+  const [, e] = await empresaCtx(ctx), b = ctx.b;
+  const o = await db.um('SELECT * FROM orcamentos WHERE codigo = ? AND empresa_id = ?', [String(b.codigo || '').toUpperCase(), e.id]);
+  if (!o) erro('Orçamento não encontrado', 404);
+  if (o.status !== 'confirmado') erro('Confirme o orçamento antes de gerar a nota');
+  const r = await db.um('SELECT * FROM reservas WHERE orcamento_id = ?', [o.id]);
+  const dados = {cliente_nome: txt(b.cliente_nome, 150) || o.cliente_nome, cliente_cpf: txt(b.cliente_cpf, 20), cliente_telefone: o.cliente_whatsapp,
+    acompanhantes: txt(b.acompanhantes, 500), observacoes: txt(b.observacoes, 1000)};
+  let n = await db.um('SELECT * FROM notas WHERE reserva_id = ?', [r.id]);
+  if (n) await db.upd('notas', dados, n.id);
+  else {
+    const ano = new Date().getFullYear();
+    await db.transacao(async t => {
+      const max = +(await t.valor('SELECT MAX(numero) AS m FROM notas WHERE empresa_id = ? AND ano = ?', [e.id, ano])) || 0;
+      const numero = Math.max(max + 1, +e.nota_numero_inicial || 1);
+      await t.ins('notas', {...dados, empresa_id: e.id, reserva_id: r.id, numero, ano, emitida_em: agora()});
+    });
+  }
+  n = await db.um('SELECT * FROM notas WHERE reserva_id = ?', [r.id]);
+  return {ok: true, numero: numeroNota(n), token: notaToken(n)};
+};
+R['nota'] = async (ctx) => {   // público: quem tem o link vê a nota
+  const t = leToken(ctx.q.get('t'));
+  const n = t && t.t === 'nota' ? await db.um('SELECT * FROM notas WHERE id = ?', [t.id]) : null;
+  if (!n) erro('Nota não encontrada', 404);
+  return montarNota(n);
+};
 R['painel/passeios'] = async (ctx) => { const [, e] = await empresaCtx(ctx); return catalogo(e.id, true); };
 R['painel/passeio/salvar'] = async (ctx) => {
   const [, e] = await empresaCtx(ctx), b = ctx.b;
@@ -427,6 +499,15 @@ R['painel/empresa'] = async (ctx) => {
   const wa = fone(b.whatsapp ?? e.whatsapp); if (wa.length < 12) erro('Informe o WhatsApp com DDI e DDD, ex.: 5581999999999');
   await db.upd('empresas', {nome: txt(b.nome, 120) || e.nome, whatsapp: wa, instagram: txt(String(b.instagram || '').replace(/^@/, ''), 60),
     cidade_base: txt(b.cidade_base, 80), frase_capa: txt(b.frase_capa, 300), sobre: txt(b.sobre, 1000)}, e.id);
+  return {ok: true};
+};
+R['painel/empresa/nota'] = async (ctx) => {   // dados que aparecem na nota de serviço
+  const [, e] = await empresaCtx(ctx), b = ctx.b;
+  await db.upd('empresas', {nota_titulo: txt(b.nota_titulo, 150), nota_titular: txt(b.nota_titular, 150), nota_documento: txt(b.nota_documento, 30),
+    nota_endereco: txt(b.nota_endereco, 200), nota_cidade: txt(b.nota_cidade, 80), nota_cep: txt(b.nota_cep, 10), nota_email: txt(b.nota_email, 150),
+    nota_telefone: txt(fone(b.nota_telefone), 20), nota_facebook: txt(b.nota_facebook, 80), nota_responsavel: txt(b.nota_responsavel, 120),
+    nota_meios_pagamento: txt(b.nota_meios_pagamento, 300), nota_condicoes: txt(b.nota_condicoes, 1000),
+    nota_numero_inicial: Math.max(1, int(b.nota_numero_inicial) || 1)}, e.id);
   return {ok: true};
 };
 
