@@ -30,6 +30,7 @@ Rode no `manager`, uma vez, os scripts `servidor/sql/atualizacao_*.sql` que aind
 - `atualizacao_002_nota_servico.sql`: nota de serviço.
 - `atualizacao_003_categorias.sql`: categorias de serviço.
 - `atualizacao_004_passeios_coletivos_severino.sql`: cadastra os passeios coletivos do Severino.
+- `atualizacao_005_orcamento_sem_cadastro.sql`: permite enviar orçamento sem criar conta.
 
 ## 2. Servidor de aplicação (Windows, no servidor da empresa)
 1. Instale o Node.js LTS (https://nodejs.org).

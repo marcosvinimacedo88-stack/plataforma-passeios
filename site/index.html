@@ -185,7 +185,7 @@ footer .wrap.pitch{display:block;border-top:1px solid rgba(255,255,255,.15);marg
    <div class="sec-head"><div><h2>Como funciona</h2></div></div>
    <div class="how">
     <div><b>Escolha os passeios</b><p>Monte o roteiro com data, número de pessoas e serviços extras.</p></div>
-    <div><b>Crie sua conta</b><p>Só nome, WhatsApp e senha. Assim você guarda o histórico dos seus orçamentos.</p></div>
+    <div><b>Envie com ou sem cadastro</b><p>Sem cadastro, basta nome e WhatsApp. Com uma conta, você guarda o histórico dos seus orçamentos.</p></div>
     <div><b>Envie no WhatsApp</b><p id="how3">O orçamento chega com um código. Combinamos os detalhes e confirmamos sua reserva.</p></div>
    </div>
   </div>
@@ -292,32 +292,48 @@ function renderSummary() {
   const txt = brl(tot) + (anyC ? ' +' : '');
   $('#total').textContent = txt; $('#mtotal').textContent = txt; $('#badge').textContent = cart.length;
   $('#send').disabled = !cart.length; $('#mbar').hidden = !cart.length; document.body.classList.toggle('has-cart', !!cart.length);
-  $('#who').innerHTML = cliente ? `Enviando como <b>${esc(cliente.nome)}</b> · ${esc(fone(cliente.whatsapp))}` : 'Para enviar, entre ou crie sua conta (leva 30 segundos).';
+  $('#who').innerHTML = cliente ? `Enviando como <b>${esc(cliente.nome)}</b> · ${esc(fone(cliente.whatsapp))}` : 'Você pode enviar sem cadastro, só com nome e WhatsApp.';
 }
 const renderAll = () => { renderFilters(); renderGrid(); renderItems(); renderSummary(); save(); };
 function renderAcct() { $('#acct').textContent = cliente ? 'Meus orçamentos' : 'Entrar'; renderSummary(); }
 
 /* ---------- conta do cliente ---------- */
-function authModal(depois) {
+/* Dados de quem envia sem cadastro: lembrados neste navegador */
+const CONV = 'convidado';
+const lerConvidado = () => { try { return JSON.parse(localStorage.getItem(CONV) || 'null'); } catch (e) { return null; } };
+function authModal(depois, paraEnviar = false) {
+  const g = lerConvidado() || {};
   const m = modal(`
-   <div class="box-head"><h3>Sua conta</h3><button class="x" data-close aria-label="Fechar">×</button></div>
-   <div class="tabs" role="tablist"><button role="tab" aria-selected="true" data-t="entrar">Entrar</button><button role="tab" aria-selected="false" data-t="criar">Criar conta</button></div>
+   <div class="box-head"><h3>${paraEnviar ? 'Como prefere enviar?' : 'Sua conta'}</h3><button class="x" data-close aria-label="Fechar">×</button></div>
+   <div class="tabs" role="tablist">${paraEnviar ? '<button role="tab" aria-selected="true" data-t="sem">Sem cadastro</button>' : ''}<button role="tab" aria-selected="${!paraEnviar}" data-t="entrar">Entrar</button><button role="tab" aria-selected="false" data-t="criar">Criar conta</button></div>
    <form class="form" id="af">
-    <label class="f" data-only="criar" hidden>Seu nome<input name="nome" autocomplete="name"></label>
-    <label class="f">WhatsApp com DDD<input name="whatsapp" inputmode="tel" autocomplete="tel" placeholder="(81) 99999-9999" required></label>
-    <label class="f" data-only="criar" hidden>E-mail (opcional)<input name="email" type="email" autocomplete="email"></label>
-    <label class="f">Senha<input name="senha" type="password" autocomplete="current-password" minlength="6" required></label>
+    <p class="note" data-only="sem" style="margin:0">Só precisamos do seu nome e WhatsApp para responder o orçamento.</p>
+    <label class="f" data-only="sem criar">Seu nome<input name="nome" autocomplete="name" value="${esc(g.nome || '')}"></label>
+    <label class="f">WhatsApp com DDD<input name="whatsapp" inputmode="tel" autocomplete="tel" placeholder="(81) 99999-9999" value="${esc(g.whatsapp || '')}" required></label>
+    <label class="f" data-only="criar">E-mail (opcional)<input name="email" type="email" autocomplete="email"></label>
+    <label class="f" data-only="entrar criar">Senha<input name="senha" type="password" autocomplete="current-password" minlength="6"></label>
     <p class="msg err" id="amsg"></p>
     <button class="btn btn-block" id="abtn">Entrar</button>
-    <p class="note" style="margin:0">Esqueceu a senha? Fale com a gente pelo WhatsApp.</p>
+    <p class="note" data-only="sem" style="margin:0">Com uma conta, você acompanha seus orçamentos e notas em “Meus orçamentos”.</p>
+    <p class="note" data-only="entrar" style="margin:0">Esqueceu a senha? Fale com a gente pelo WhatsApp.</p>
    </form>`);
-  let modo = 'entrar';
+  let modo = paraEnviar ? 'sem' : 'entrar';
   const setModo = t => { modo = t; m.el.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
-    m.el.querySelectorAll('[data-only]').forEach(x => x.hidden = x.dataset.only !== t); $('#abtn', m.el).textContent = t === 'criar' ? 'Criar conta' : 'Entrar';
-    $('[name=nome]', m.el).required = t === 'criar'; $('[name=senha]', m.el).autocomplete = t === 'criar' ? 'new-password' : 'current-password'; };
+    m.el.querySelectorAll('[data-only]').forEach(x => x.hidden = !x.dataset.only.split(' ').includes(t));
+    $('#abtn', m.el).textContent = t === 'criar' ? 'Criar conta' : t === 'sem' ? 'Enviar orçamento' : 'Entrar';
+    $('[name=nome]', m.el).required = t !== 'entrar'; $('[name=senha]', m.el).required = t !== 'sem';
+    $('[name=senha]', m.el).autocomplete = t === 'criar' ? 'new-password' : 'current-password'; };
+  setModo(modo);
   m.el.addEventListener('click', e => { const t = e.target.closest('[data-t]'); if (t) setModo(t.dataset.t); });
   $('#af', m.el).addEventListener('submit', async e => {
-    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); $('#amsg', m.el).textContent = ''; $('#abtn', m.el).disabled = true;
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); $('#amsg', m.el).textContent = '';
+    if (modo === 'sem') {
+      if (String(f.whatsapp).replace(/\D/g, '').length < 10) { $('#amsg', m.el).textContent = 'Informe seu WhatsApp com DDD'; return; }
+      const conv = {nome: f.nome.trim(), whatsapp: f.whatsapp.trim()};
+      try { localStorage.setItem(CONV, JSON.stringify(conv)); } catch (x) { /* sem armazenamento */ }
+      m.close(); enviar(conv); return;
+    }
+    $('#abtn', m.el).disabled = true;
     try { const r = await api(modo === 'criar' ? 'cliente/cadastro' : 'cliente/login', f); token.set('cli', r.token); cliente = r.cliente; renderAcct(); m.close();
       toast(modo === 'criar' ? 'Conta criada!' : `Olá, ${cliente.nome.split(' ')[0]}!`); if (depois) depois(); }
     catch (err) { $('#amsg', m.el).textContent = err.message; if (err.status === 409) setModo('entrar'); }
@@ -344,12 +360,12 @@ async function historico() {
 $('#acct').addEventListener('click', () => cliente ? historico() : authModal());
 
 /* ---------- envio ---------- */
-async function enviar() {
-  if (!cliente) { authModal(enviar); return; }
+async function enviar(convidado) {
+  if (!cliente && !(convidado && convidado.nome)) { authModal(() => enviar(), true); return; }
   const win = window.open('', '_blank');   // abre já no clique (evita bloqueio de pop-up)
   $('#send').disabled = true;
   try {
-    const r = await api('orcamento/enviar', {empresa: EMP.slug, hospedagem: $('#hotel').value, observacoes: $('#obs').value,
+    const r = await api('orcamento/enviar', {empresa: EMP.slug, hospedagem: $('#hotel').value, observacoes: $('#obs').value, convidado: cliente ? undefined : convidado,
       itens: cart.map(c => ({passeio: c.id, data: c.d || null, pessoas: c.p, opcao: calc(c).o.id, extras: c.ex}))});
     const url = waLink(r.whatsapp, r.mensagem);
     if (win) win.location.href = url;
@@ -357,13 +373,13 @@ async function enviar() {
     const m = modal(`<div class="okbox">
       <div class="box-head" style="margin:0"><h3>Orçamento enviado</h3><button class="x" data-close aria-label="Fechar">×</button></div>
       <p style="margin:0">Seu código de orçamento é</p><div class="code">${esc(r.codigo)}</div>
-      <p class="note" style="margin:0">Total estimado ${brl(r.total)}. Guarde o código: ele aparece em “Meus orçamentos” e é usado para confirmar sua reserva.</p>
+      <p class="note" style="margin:0">Total estimado ${brl(r.total)}. Guarde o código: ele é usado para confirmar sua reserva${cliente ? ' e aparece em “Meus orçamentos”' : ''}.</p>
       <a class="btn btn-wa btn-block" href="${esc(url)}" target="_blank" rel="noopener">Abrir o WhatsApp</a>
       <p class="note" style="margin:0">Se o WhatsApp não abriu sozinho, toque no botão acima.</p></div>`);
-  } catch (err) { if (win) win.close(); if (err.status === 401) { token.set('cli', ''); cliente = null; renderAcct(); authModal(enviar); } else toast(err.message); }
+  } catch (err) { if (win) win.close(); if (err.status === 401) { token.set('cli', ''); cliente = null; renderAcct(); authModal(() => enviar(), true); } else toast(err.message); }
   finally { $('#send').disabled = !cart.length; }
 }
-$('#send').addEventListener('click', enviar);
+$('#send').addEventListener('click', () => enviar());
 
 document.addEventListener('click', e => {
   const f = e.target.closest('[data-f]'); if (f) { filtro = f.dataset.f; renderFilters(); renderGrid(); return; }

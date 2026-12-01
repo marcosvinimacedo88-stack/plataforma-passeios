@@ -140,7 +140,7 @@ GO
 CREATE TABLE dbo.guiat_orcamentos (
   id               INT IDENTITY(1,1) CONSTRAINT guiat_pk_orcamentos PRIMARY KEY,
   empresa_id       INT NOT NULL CONSTRAINT guiat_fk_orc_empresa REFERENCES dbo.guiat_empresas(id),
-  cliente_id       INT NOT NULL CONSTRAINT guiat_fk_orc_cliente REFERENCES dbo.guiat_clientes(id),
+  cliente_id       INT NULL CONSTRAINT guiat_fk_orc_cliente REFERENCES dbo.guiat_clientes(id),   -- NULL = enviado sem cadastro
   codigo           VARCHAR(12)   NOT NULL CONSTRAINT guiat_uq_orc_codigo UNIQUE,
   cliente_nome     NVARCHAR(120) NOT NULL,
   cliente_whatsapp VARCHAR(20)   NOT NULL,

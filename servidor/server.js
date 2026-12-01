@@ -258,8 +258,25 @@ R['cliente/orcamentos'] = async (ctx) => {
 };
 
 // ---------------- Envio do orçamento (gera o código) ----------------
+/* Envio sem cadastro: limite por IP para evitar pedidos falsos em massa */
+const envios = new Map();
+function limiteConvidado(ip) {
+  const agoraMs = Date.now(), lista = (envios.get(ip) || []).filter(t => agoraMs - t < 60 * 60e3);
+  if (lista.length >= 10) erro('Muitos orçamentos enviados em pouco tempo. Tente de novo mais tarde ou crie uma conta.', 429);
+  lista.push(agoraMs); envios.set(ip, lista);
+}
 R['orcamento/enviar'] = async (ctx) => {
-  const c = await cliente(ctx), b = ctx.b;
+  const b = ctx.b;
+  let c;
+  try { c = await cliente(ctx); }
+  catch (er) {   // sem conta: só nome e WhatsApp
+    const g = b.convidado || {};
+    const nome = txt(g.nome, 120); let wa = fone(g.whatsapp);
+    if (!nome || wa.length < 10) throw er;
+    if (wa.length <= 11) wa = '55' + wa;
+    limiteConvidado(ctx.ip);
+    c = {id: null, nome, whatsapp: wa};
+  }
   const e = await db.um('SELECT * FROM empresas WHERE slug = ? AND ativo = 1', [String(b.empresa || '')]);
   if (!e) erro('Empresa não encontrada', 404);
   const cat = {}; for (const p of await catalogo(e.id)) cat[p.id] = p;
